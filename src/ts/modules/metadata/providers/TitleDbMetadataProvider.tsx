@@ -6,7 +6,7 @@ import { MetadataProvider } from "../MetadataProvider";
 import { BsNintendoSwitch } from "react-icons/bs";
 import { useMetaDeckState } from "../../../MetaDeckState";
 import { useState } from "react";
-import { DialogControlsSection, Dropdown, Field } from "@decky/ui";
+import { DialogControlsSection, DialogControlsSectionHeader, Dropdown, Field } from "@decky/ui";
 import { StoreCategory, type MetadataData } from "../../../Interfaces";
 import { getAppDetails, toasterToast } from "../../../util";
 
@@ -67,21 +67,26 @@ export class TitleDbMetadataProvider extends MetadataProvider<'titledb'>{
 		else if(lang === "ptBr"){
 			if(this.languages.includes("BR.pt"))
 				return "BR.pt";
+			else
+				lang = "pt"; // Will match the first non Portugal-Portuguese below
 		}
 		else if(lang === "zhCn"){
 			if(this.languages.includes("CN.zh"))
 				return "CN.zh";
+			else
+				lang = "zh" as any; // Will match the first non China-Chinese below
 		}
 		else if(lang === "zhTw")
 			lang = "zh" as any; // Will match the first non China-Chinese below
 
 		// Try matching just the language (except english)
 		if(lang !== "en"){
-			language = this.languages.find(l => l.endsWith("." + lang))!;
+			language = this.languages.find(l => l.endsWith("." + lang.toLowerCase()))!;
 			if(language)
 				return language;
 		}
 
+		// Default to english or the first
 		if(this.languages.includes("US.en"))
 			return "US.en";
 		else if(this.languages.includes("GB.en"))
@@ -108,6 +113,8 @@ export class TitleDbMetadataProvider extends MetadataProvider<'titledb'>{
 		this.languages = Object.entries(languages)
 			.flatMap(c => c[1].map(l => `${c[0]}.${l}`))
 			.sort((a, b) => a.localeCompare(b));
+			
+		this.logger.debug("Languages", this.languages);
 
 		await this.retrieveLanguage(this.language);
 	}
@@ -182,7 +189,7 @@ export class TitleDbMetadataProvider extends MetadataProvider<'titledb'>{
 				return '';
 
 			let [country, lang]: [string, Language] = language.split('.') as any;
-			let finalLanguage;
+			let finalLanguage: Language;
 			if(lang === "es" && country !== "ES")
 				finalLanguage = "es419";
 			else if(lang === "pt" && country !== "PT")
@@ -202,6 +209,7 @@ export class TitleDbMetadataProvider extends MetadataProvider<'titledb'>{
 
 		return (
 			<DialogControlsSection>
+				<DialogControlsSectionHeader>{t("settings")}</DialogControlsSectionHeader>
 				<Field
 					label={t("language")}
 					childrenContainerWidth={'fixed'}>

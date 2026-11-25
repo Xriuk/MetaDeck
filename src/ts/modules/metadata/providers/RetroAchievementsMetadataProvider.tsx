@@ -69,6 +69,6 @@ export class RetroAchievementsMetadataProvider extends MetadataProvider<"ra">{
 	override icon = <FaGamepad/>;
 
 	override settingsComponent = () => {
-		return inheritSettings(this.raProvider)();
+		return inheritSettings(this.raProvider, { inherited: true })();
 	};
 }

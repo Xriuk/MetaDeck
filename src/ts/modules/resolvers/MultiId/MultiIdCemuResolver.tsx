@@ -6,7 +6,7 @@ import { call } from "@decky/api";
 import type { ID } from "../../../Interfaces";
 import { t } from "../../../useTranslations";
 import { MdOutlineTablet } from "react-icons/md";
-import { fetchGameTDBNoCors } from "../../metadata/providers/GameTDBMetadataProvider";
+import { fetchTDBNoCors } from "../../metadata/providers/GameTDBMetadataProvider";
 
 export interface MultiIdCemuResolverConfig extends ResolverConfig{
 	
@@ -27,7 +27,7 @@ export class MultiIdCemuResolver extends MultiIdResolver<"cemu">{
 	}
 
 	override async mount(): Promise<void> {
-		const response = await fetchGameTDBNoCors("https://www.gametdb.com/wiiutdb.txt?LANG=ORIG");
+		const response = await fetchTDBNoCors("https://www.gametdb.com/wiiutdb.txt?LANG=ORIG");
 		if(!response.ok){
 			toasterToast(t("initError"), this);
 

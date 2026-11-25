@@ -19,7 +19,7 @@ export interface EntryData{
 export interface MetadataData extends EntryData{
 	description: string;
 	snippet?: string; // Will default to description if not provided
-	matches_user_language?: boolean; // True if the description is in the user language, false if it is a fallback, should be set if the description is not empty
+	matches_user_language?: boolean; // True if the description or snippet is in the user language, false if it is a fallback, should be set if the description is not empty
 
 	developers?: Developer[];
 	publishers?: Publisher[];
@@ -52,6 +52,7 @@ export interface AchievementsData extends EntryData{
 		dlc?: number; // DLC index
 		achievements: (SteamAppAchievement & {
 			strImageLocked?: string;
+			achievable?: boolean; // True by default, if false and not achieved will be hidden
 		})[]; // Can be empty if base game
 	}[];
 	dlcs?: {
@@ -300,9 +301,9 @@ export const customStoreTitles: Record<CustomStoreCategory, keyof (typeof langua
 	[CustomStoreCategory.Flatpak]: "storeCategoriesFlatpak"
 }
 
-export function inheritSettings(provider: Provider<any, any>){
+export function inheritSettings<TProvider extends Provider<any, any>>(provider: TProvider, props: Parameters<TProvider['settingsComponent']>[0] = {}){
 	return () => {
-		const settings = provider.settingsComponent({});
+		const settings = provider.settingsComponent(props);
 		if(!settings)
 			return undefined;
 		else{

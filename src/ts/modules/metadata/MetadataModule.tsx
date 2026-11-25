@@ -44,6 +44,7 @@ import { RetroAchievementsMetadataProvider, type RetroAchievementsMetadataProvid
 import { TitleDbMetadataProvider, type TitleDbMetadataProviderCache, type TitleDbMetadataProviderConfig } from "./providers/TitleDbMetadataProvider";
 import type { ProviderIdentifier } from "../Provider";
 import { DBoxMetadataProvider, type DBoxMetadataProviderCache, type DBoxMetadataProviderConfig } from "./providers/DBoxMetadataProvider";
+import { SerialStationMetadataProvider, type SerialStationMetadataProviderCache, type SerialStationMetadataProviderConfig } from "./providers/SerialStationMetadataProvider";
 
 export interface MetadataConfig extends ModuleConfig<MetadataProviderConfigs>{
 	type_override: boolean,
@@ -71,6 +72,7 @@ export interface MetadataProviderConfigs{
 	ra: RetroAchievementsMetadataProviderConfig;
 	titledb: TitleDbMetadataProviderConfig;
 	dbox: DBoxMetadataProviderConfig;
+	serialstation: SerialStationMetadataProviderConfig;
 }
 
 export interface MetadataProviderCaches{
@@ -82,6 +84,7 @@ export interface MetadataProviderCaches{
 	ra: RetroAchievementsMetadataProviderCache;
 	titledb: TitleDbMetadataProviderCache;
 	dbox: DBoxMetadataProviderCache;
+	serialstation: SerialStationMetadataProviderCache;
 }
 
 export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
@@ -92,6 +95,7 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 
 	providers: MetadataProvider<any>[] = [
 		new DBoxMetadataProvider(this),
+		new SerialStationMetadataProvider(this),
 		new TitleDbMetadataProvider(this),
 		new GameTDBMetadataProvider(this),
 		new GOGMetadataProvider(this),
@@ -854,7 +858,7 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 	// - most distinct store categories
 	// - a release date
 	// - most populated fields release_date, ...
-	private getEntryScore(entry: MetadataData): number{
+	public getEntryScore(entry: MetadataData): number{
 		let total = 0;
 
 		if(entry.description && entry.description !== t("noDescription"))
@@ -911,7 +915,7 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 			let obj: {
 				provider: string;
 				score: number | 'max';
-				entry: MetadataData
+				entry: MetadataData;
 			}[] = entries.map(e => {
 				let score = this.getEntryScore(e[1]);
 				return {

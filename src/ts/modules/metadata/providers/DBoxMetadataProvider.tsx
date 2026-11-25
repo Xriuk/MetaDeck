@@ -8,7 +8,7 @@ import { MetadataData, StoreCategory } from "../../../Interfaces";
 import { FaXbox } from "react-icons/fa";
 import { useMetaDeckState } from "../../../MetaDeckState";
 import { useState } from "react";
-import { DialogControlsSection, Field, Dropdown } from "@decky/ui";
+import { DialogControlsSection, Field, Dropdown, DialogControlsSectionHeader } from "@decky/ui";
 
 type DBoxLocalization = {
 	locale: string;
@@ -64,10 +64,14 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 		else if(lang === "ptBr"){
 			if(this.languages.includes("pt-br"))
 				return "pt-br";
+			else
+				lang = "pt"; // Will match the first non Portugal-Portuguese below
 		}
 		else if(lang === "zhCn"){
 			if(this.languages.includes("zh-cn"))
 				return "zh-cn";
+			else
+				lang = "zh" as any; // Will match the first non China-Chinese below
 		}
 		else if(lang === "zhTw")
 			lang = "zh" as any; // Will match the first non China-Chinese below
@@ -139,11 +143,11 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 		if(!this.languages.length)
 			return undefined;
 
-		const resolved = await this.resolve(appId, true);
-		if (!resolved)
+		const titleId = await this.resolve(appId, true);
+		if (!titleId)
 			return undefined;
 
-		const response = await fetchNoCors('https://dbox.tools/api/marketplace/products/' + resolved);
+		const response = await fetchNoCors('https://dbox.tools/api/marketplace/products/' + titleId);
 		if(response.ok){
 			let product: {
 				localizations?: DBoxLocalization[];
@@ -243,6 +247,7 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 
 		return (
 			<DialogControlsSection>
+				<DialogControlsSectionHeader>{t("settings")}</DialogControlsSectionHeader>
 				<Field
 					label={t("language")}
 					childrenContainerWidth={'fixed'}>

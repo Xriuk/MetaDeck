@@ -1,60 +1,22 @@
 // https://blog.hloth.dev/moreofme/#reverse-engineering-steams-secret-apis
 
-import { DialogControlsSection, Dropdown, Field, SliderField } from "@decky/ui";
+import { DialogControlsSection, DialogControlsSectionHeader, Dropdown, Field, SliderField } from "@decky/ui";
 import { useState } from "react";
 import { StoreCategory, type MetadataData } from "../../../Interfaces";
 import Logger from "../../../logger";
-import { getAutoLanguageOptions, getCurrentLanguage, getLanguageTitle, t, type Language } from "../../../useTranslations";
+import { getAutoLanguageOptions, getCurrentLanguage, getLanguageTitle, isValidLanguage, t, type Language } from "../../../useTranslations";
 import React from "react";
 import { useMetaDeckState } from "../../../MetaDeckState";
 import { IdOverrideComponent } from "../../IdOverrideComponent";
 import { type FuzzySearchMetadataProviderConfig, type FuzzySearchMetadataProviderCache, FuzzySearchMetadataProvider } from "./FuzzySearchMetadataProvider";
 import type { AppDetailsResponse } from "type-steamapi";
 import { FaSteam } from "react-icons/fa";
-import { fetchNoCorsLegacyTimeout } from "../../../util";
-
-const langMap: Partial<Record<Language, string>> = {
-	'ar': 'arabic',
-	'bg': 'bulgarian',
-	'zhCn': 'schinese',
-	'zhTw': 'tchinese',
-	'cs': 'czech',
-
-	'da': 'danish',
-	'nl': 'dutch',
-	'en': 'english', // US
-	'fi': 'finnish',
-	'fr': 'french',
-
-	'de': 'german',
-	'el': 'greek',
-	'hu': 'hungarian',
-	'id': 'indonesian',
-	'it': 'italian',
-
-	'ja': 'japanese',
-	'ko': 'koreana',
-	'ms': 'malese',
-	'no': 'norwegian',
-	'pl': 'polish',
-
-	'pt': 'portuguese',
-	'ptBr': 'brazilian',
-	'ro': 'romanian',
-	'ru': 'russian',
-	'es': 'spanish',
-
-	'es419': 'latam',
-	'sv': 'swedish',
-	'th': 'thai',
-	'tr': 'turkish',
-	'uk': 'ukrainian',
-
-	'vi': 'vietnamese'
-};
+import { fetchNoCorsLegacyTimeout, toasterToast } from "../../../util";
+import { fetchNoCors } from "@decky/api";
+import { removeAfterAndIncluding, removeBeforeAndIncluding } from "../../GamesDBResult";
 
 export interface SteamMetadataProviderConfig extends FuzzySearchMetadataProviderConfig{
-	// https://partner.steamgames.com/doc/store/localization/languages (API language code)
+	// https://partner.steamgames.com/doc/store/localization/languages?l=english (API language code)
 	language: string | null; // null will try to guess or fallback to english
 }
 
@@ -68,11 +30,11 @@ export class SteamMetadataProvider extends FuzzySearchMetadataProvider<"steam">{
 
 	logger: Logger = new Logger(this.identifier);
 
-	// Retrieve selected language, try guessing, or default to english
+	languages: Partial<Record<Language, string>> = {};
+
 	get language(): string{
 		return this.config.language
-			?? langMap[getCurrentLanguage()]
-			?? langMap['en']!;
+			?? this.getDefaultLanguage();
 	}
 
 	set language(language: string | null){
@@ -84,7 +46,83 @@ export class SteamMetadataProvider extends FuzzySearchMetadataProvider<"steam">{
 			void this.clearModuleCache();
 	}
 
+	private getDefaultLanguage(): Language{
+		let lang = getCurrentLanguage();
+		
+		// Try matching the language
+		if(this.languages[lang])
+			return lang;
+
+		// Default to english or the first
+		if(this.languages['en'])
+			return "en";
+		else
+			return Object.keys(this.languages)[0] as any;
+	}
+
+	override async mount(): Promise<void> {
+		// Retrieve available languages
+		let response = await fetchNoCors("https://partner.steamgames.com/doc/store/localization/languages?l=english");
+		if(!response.ok){
+			toasterToast(t("initError"), this);
+
+			this.logger.error("Error while retrieving language list");
+		}
+
+		// Languages table data (cannot parse just rows as it is invalid HTML)
+		let body = '<table>' + removeAfterAndIncluding(removeBeforeAndIncluding(removeBeforeAndIncluding(await response.text(), 'Full Platform Supported Languages</h2>'), '<table>'), '</table>') + '</table>';
+
+		const parser = new DOMParser();
+		const doc = parser.parseFromString(body, "text/html");
+
+		this.languages = {};
+		for(let tableNode of doc.body.firstElementChild!.children){
+			if(tableNode.nodeName !== 'TBODY')
+				continue;
+
+			for(let rowNode of tableNode.children){
+				if(rowNode.nodeName !== 'TR')
+					continue;
+
+				let apiLanguageCode = ''; // english
+				let webApiLanguageCode = ''; // en
+				let i = 0;
+				for(let colNode of rowNode.children){
+					if(colNode.nodeName !== 'TD')
+						continue;
+
+					if(i === 2)
+						apiLanguageCode = colNode.textContent?.trim() ?? '';
+					else if(i === 3)
+						webApiLanguageCode = colNode.textContent?.trim() ?? '';
+					i++;
+				}
+
+				if(apiLanguageCode && webApiLanguageCode){
+					// Same as getCurrentLanguage()
+					let language = webApiLanguageCode.toLowerCase().replace(
+						/-(.)/g,
+						(_, letter) => letter.toUpperCase()) as Language;
+					
+					this.languages[language] = apiLanguageCode;
+				}
+			}
+		}
+
+		this.logger.debug("Languages", this.languages);
+	}
+
+	override test(appId: number): Promise<boolean> {
+		if(!Object.keys(this.languages).length)
+			return Promise.resolve(false);
+		else
+			return super.test(appId);
+	}
+
 	protected async search(title: string): Promise<MetadataData[]>{
+		if(!Object.keys(this.languages).length)
+			return [];
+
 		// Basic fetchNoCors is buggy AF and the encoded JSON doesn't play well
 		// (it throws when we have titles containing HTTP not encoded chars),
 		// so we use legacy here...
@@ -169,19 +207,27 @@ export class SteamMetadataProvider extends FuzzySearchMetadataProvider<"steam">{
 		const [fuzziness, setFuzziness] = useState(this.fuzziness);
 		const [overrides, setOverrides] = useState(this.overrides);
 
-		const currentLanguage = getCurrentLanguage();
-		const defaultLanguage = langMap[currentLanguage] ? currentLanguage : 'en';
+		const languageTitle = (language: Language) => {
+			// getDefaultLanguage can return undefined if no language was loaded
+			if(!language)
+				return '';
+			else if(isValidLanguage(language))
+				return getLanguageTitle(language);
+			else
+				return language;
+		};
 
 		return (
 			<>
 				<DialogControlsSection>
+					<DialogControlsSectionHeader>{t("settings")}</DialogControlsSectionHeader>
 					<Field
 						label={t("language")}
 						childrenContainerWidth={'fixed'}>
 						<Dropdown
-							rgOptions={getAutoLanguageOptions(getLanguageTitle(defaultLanguage))
-							.concat(Object.entries(langMap)
-								.map(([lang, id]) => ({ data: id, label: getLanguageTitle(lang as Language) }))
+							rgOptions={getAutoLanguageOptions(languageTitle(this.getDefaultLanguage()))
+							.concat(Object.entries(this.languages)
+								.map(([lang, id]) => ({ data: id, label: languageTitle(lang as Language) }))
 								.sort((a, b) => a.label.localeCompare(b.label)))}
 							selectedOption={language}
 							disabled={loadingData.loading}
@@ -193,6 +239,7 @@ export class SteamMetadataProvider extends FuzzySearchMetadataProvider<"steam">{
 				</DialogControlsSection>
 
 				<DialogControlsSection>
+					<DialogControlsSectionHeader>{t("settingsFuzzySearch")}</DialogControlsSectionHeader>
 					<Field
 						label={t("fuzziness")}
 						description={
@@ -231,6 +278,9 @@ export class SteamMetadataProvider extends FuzzySearchMetadataProvider<"steam">{
 
 	// Missing release_date
 	public async getAppMetadata(appId: number): Promise<MetadataData | undefined>{
+		if(!Object.keys(this.languages).length)
+			return undefined;
+
 		// Currency code is required otherwise some entries are not returned successfully for some languages...
 		let response = await fetchNoCorsLegacyTimeout(
 			"https://store.steampowered.com/api/appdetails?appids={0}&l={1}&cc=EUR"

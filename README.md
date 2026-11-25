@@ -36,6 +36,7 @@ vscode and intellj IDEA run configs are included
 ## Credits
 
 Thanks to:
+- [SerialStation](https://www.serialstation.com) for PlayStation compatibility and accessibility support
 - [wit](https://wit.wiimm.de/wit/) for Wii id6 extraction tool
 - [WudCompress](https://github.com/cemu-project/WudCompress) and [wudecrypt](https://github.com/maki-chan/wudecrypt) for WiiU serial extraction references
 - [NX_Game_Info](https://github.com/garoxas/NX_Game_Info) for Switch title id extraction tool

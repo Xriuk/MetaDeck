@@ -2,6 +2,7 @@ import {FC, useState} from "react";
 import {
 	DialogBody,
 	DialogControlsSection,
+	DialogControlsSectionHeader,
 	Field,
 	SidebarNavigation,
 	SidebarNavigationPage,
@@ -57,6 +58,7 @@ export const ProviderSettingsComponent: FC = () => {
 					{
 						(Object.keys(enabledResolvers).length > 0) &&
 						<DialogControlsSection>
+							<DialogControlsSectionHeader>{t("settingsProviderResolvers")}</DialogControlsSectionHeader>
 							<Field
 								label={t("settingsProviderResolvers")}
 								description={t("settingsProviderResolversDesc")}>
@@ -83,6 +85,7 @@ export const ProviderSettingsComponent: FC = () => {
 					}
 
 					<DialogControlsSection>
+						<DialogControlsSectionHeader>{t("settingsExclusions")}</DialogControlsSectionHeader>
 						<ExcludeAppComponent
 							source={provider}
 							value={excluded}

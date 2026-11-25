@@ -7,6 +7,7 @@ import type { ProviderCache, ProviderConfig } from "../../Provider";
 import { GameTDBMetadataProvider } from "../../metadata/providers/GameTDBMetadataProvider";
 import { SiPlaystation3 } from "react-icons/si";
 import { fetchNoCorsLegacyTimeout } from "../../../util";
+import { SerialStationMetadataProvider, type SerialStationItem } from "../../metadata/providers/SerialStationMetadataProvider";
 
 export interface RPCS3CompatdataProviderConfig extends ProviderConfig<'rpcs3'>{
 	
@@ -31,6 +32,17 @@ export class RPCS3CompatdataProvider extends CompatdataProvider<"rpcs3">{
 		}
 
 		return this._gameTDBProvider;
+	}
+
+	private _serialStationProvider?: SerialStationMetadataProvider;
+	get serialStationProvider(): SerialStationMetadataProvider{
+		if(!this._serialStationProvider){
+			this._serialStationProvider = this.state.modules.metadata.providers.find(p => p instanceof SerialStationMetadataProvider);
+			if(!this._serialStationProvider)
+				this._serialStationProvider = new SerialStationMetadataProvider(this.state.modules.metadata);
+		}
+
+		return this._serialStationProvider;
 	}
 
 	async provide(appId: number): Promise<CompatdataData | undefined>{
@@ -119,8 +131,42 @@ export class RPCS3CompatdataProvider extends CompatdataProvider<"rpcs3">{
 		}
 
 		// Enrich test result by retrieving required devices like USB Guitar/Camera
-		if(this.gameTDBProvider.enabled){
-			let metadata = await this.gameTDBProvider.getRPCS3GameEntries(appId);
+		if(this.gameTDBProvider.enabled || this.serialStationProvider.enabled){
+			// Retrieve the iterator and cache the results to reuse them (leaving this here in case we add multiple checks on the same iterator)
+			let productsIterator = (this.serialStationProvider.enabled ? this.serialStationProvider.getProducts(appId, false) : undefined);
+			let cache: SerialStationItem[][] = [];
+			const getCachedOrConsumeIterator = async (predicate: (item: SerialStationItem) => any) => {
+				if(!productsIterator)
+					return false;
+
+				// Search cache
+				for(let entry of cache){
+					for(let item of entry){
+						if(predicate(item))
+							return true;
+					}
+				}
+
+				// Retrieve and cache
+				let iteratorDone;
+				do{
+					let { value, done } = await productsIterator.next();
+					iteratorDone = done;
+
+					if(!iteratorDone){
+						cache.push(...value);
+						for(let item of value){
+							if(predicate(item))
+								return true;
+						}
+					}
+				}
+				while(!iteratorDone);
+
+				return false;
+			};
+
+			let metadata = (this.gameTDBProvider.enabled ? await this.gameTDBProvider.getRPCS3GameEntries(appId) : []);
 			if(metadata.some(m => m.controls?.some(c => c.type === "guitar" && c.required))){
 				([
 					[result.deck_test_results!, "SteamDeckVerified"],
@@ -132,7 +178,9 @@ export class RPCS3CompatdataProvider extends CompatdataProvider<"rpcs3">{
 					});
 				});
 			}
-			if(metadata.some(m => m.controls?.some(c => c.type === "eye" && c.required))){
+			if(metadata.some(m => m.controls?.some(c => c.type === "eye" && c.required)) ||
+				await getCachedOrConsumeIterator(i => i.compatibility_notices?.some(c => c.type === 'PLAYSTATION_CAMERA' && c.value?.toUpperCase() === 'REQUIRED'))){
+
 				([
 					[result.deck_test_results!, "SteamDeckVerified"],
 					[result.os_test_results!, "SteamOS"]
@@ -143,6 +191,10 @@ export class RPCS3CompatdataProvider extends CompatdataProvider<"rpcs3">{
 					});
 				});
 			}
+
+			// Cleanup
+			if(productsIterator)
+				await productsIterator.return(undefined);
 		}
 
 		return result;

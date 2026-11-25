@@ -1,9 +1,9 @@
 import {ProviderCache, ProviderConfig} from "../../Provider";
 import {MetadataProvider} from "../MetadataProvider";
 import {MetadataData, StoreCategory} from "../../../Interfaces";
-import {fetchNoCorsLegacyTimeout, getAppDetails, stripHtml} from "../../../util";
-import {GamesDBResult} from "../../GamesDBResult";
-import {getAutoLanguageOptions, getCurrentLanguage, getLanguageTitle, t, type Language} from "../../../useTranslations";
+import {fetchNoCorsLegacyTimeout, getAppDetails, stripHtml, toasterToast} from "../../../util";
+import {GamesDBResult, removeAfterAndIncluding, removeBeforeAndIncluding} from "../../GamesDBResult";
+import {getAutoLanguageOptions, getCurrentLanguage, getLanguageTitle, isValidLanguage, t, type Language} from "../../../useTranslations";
 import {
 	getLaunchCommand,
 	getShortcutCategories
@@ -11,20 +11,11 @@ import {
 import { SteamMetadataProvider } from "./SteamMetadataProvider";
 import { SiGogdotcom } from "react-icons/si";
 import { separator } from "../../resolvers/GOG/GOGMetadataProviderResolver";
-import { DialogControlsSection, Field, Dropdown } from "@decky/ui";
+import { DialogControlsSection, Field, Dropdown, DialogControlsSectionHeader } from "@decky/ui";
 import { useState } from "react";
 import { useMetaDeckState } from "../../../MetaDeckState";
-
-const langMap: Partial<Record<Language, string>> = {
-	'en': 'en-US',
-	'de': 'de-DE',
-	'fr': 'fr-FR',
-	'pl': 'pl-PL',
-	'ru': 'ru-RU',
-
-	'zhCn': 'zh-Hans',
-	'es': 'es-ES'
-};
+import { fetchNoCors } from "@decky/api";
+import Logger from "../../../logger";
 
 type GOGStoreAPIEntity = {
 	name: string;
@@ -47,7 +38,7 @@ type GOGStoreAPIEntry = {
 }
 
 export interface GOGMetadataProviderConfig extends ProviderConfig<'gog_nsl' | 'gog_junk' | 'gog_heroic'>{
-	// https://www.gog.com
+	// https://www.gog.com (en-US, de-DE, ...)
 	language: string | null;
 }
 
@@ -58,6 +49,10 @@ export interface GOGMetadataProviderCache extends ProviderCache{
 export class GOGMetadataProvider extends MetadataProvider<"gog">{
 	identifier = "gog" as const;
 	title = t("providerMetadataGOG");
+
+	logger: Logger = new Logger(this.identifier);
+
+	private languages: string[] = [];
 
 	private _steamProvider?: SteamMetadataProvider;
 	get steamProvider(): SteamMetadataProvider{
@@ -70,11 +65,9 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 		return this._steamProvider;
 	}
 
-	// Retrieve selected language, try guessing, or default to english
 	get language(): string{
 		return this.config.language
-			?? langMap[getCurrentLanguage()]
-			?? langMap['en']!;
+			?? this.getDefaultLanguage();
 	}
 
 	set language(language: string | null){
@@ -86,7 +79,72 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 			void this.clearModuleCache();
 	}
 
+	private getDefaultLanguage(){
+		let lang = getCurrentLanguage();
+		
+		// Try matching a simple country/language code (it-IT, fr-FR, de-DE, ...)
+		let language = lang.toLowerCase() + "-" + lang.toUpperCase();
+		if(this.languages.includes(language))
+			return language;
+
+		// Try matching specific cases
+		if(lang === "zhCn"){
+			if(this.languages.includes("zh-Hans"))
+				return "zh-Hans";
+		}
+
+		// Try matching just the language
+		language = this.languages.find(l => l.startsWith(lang.toLowerCase() + "-"))!;
+		if(language)
+			return language;
+
+		// Default to english or the first
+		if(this.languages.includes("en-US"))
+			return "en-US";
+		else
+			return this.languages[0];
+	}
+
+	override async mount(): Promise<void>{
+		// Retrieve available languages
+		let response = await fetchNoCors("https://www.gog.com/redeem"); // Lightweight page just to read the language dropdown
+		if(!response.ok){
+			toasterToast(t("initError"), this);
+
+			this.logger.error("Error while retrieving language list");
+		}
+
+		// Language menu at the bottom of the pages
+		let body = removeAfterAndIncluding(removeBeforeAndIncluding(await response.text(), '<ul class="menu-language-and-currency__list">'), '</ul>');
+
+		const parser = new DOMParser();
+		const doc = parser.parseFromString(body, "text/html");
+
+		this.languages = [];
+		for(let rowNode of doc.body.children){
+			if(rowNode.nodeName !== 'LI')
+				continue;
+
+			// langAndCurrency.changeLanguage('en-US')
+			let attr = rowNode.getAttribute("ng-click");
+			if(attr)
+				this.languages.push(removeAfterAndIncluding(removeBeforeAndIncluding(attr, "('"), "')").trim());
+		}
+
+		this.logger.debug("Languages", this.languages);
+	}
+
+	override test(appId: number, external?: boolean): Promise<boolean> {
+		if(!this.languages.length)
+			return Promise.resolve(false);
+		else
+			return super.test(appId, external);
+	}
+
 	provide(appId: number): Promise<MetadataData | undefined>{
+		if(!this.languages.length)
+			return Promise.resolve(undefined);
+
 		return this.throttle<MetadataData | undefined>(async () => {
 			const details = await getAppDetails(appId);
 			if (!details)
@@ -185,28 +243,46 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 
 	override icon = <SiGogdotcom/>;
 
-	override settingsComponent = () => {
+	override settingsComponent = (props?: { inherited?: boolean }) => {
 		const { loadingData } = useMetaDeckState();
 		const [language, setLanguage] = useState(this.config.language);
 
-		const currentLanguage = getCurrentLanguage();
-		const defaultLanguage = langMap[currentLanguage] ? currentLanguage : 'en';
+		const languageTitle = (language: string) => {
+			// getDefaultLanguage can return undefined if no language was loaded
+			if(!language)
+				return '';
+
+			let [lang, _]: [Language, string] = language.split('-') as any;
+			let finalLanguage: Language;
+			if(language === "zh-Hans")
+				finalLanguage = "zhCn";
+			else
+				finalLanguage = lang;
+
+			return isValidLanguage(finalLanguage) ? getLanguageTitle(finalLanguage) : finalLanguage;
+		};
+
+		// Needed for inheritSettings
+		const provider = this;
 
 		return (
 			<DialogControlsSection>
+				{
+					!props?.inherited && <DialogControlsSectionHeader>{t("settings")}</DialogControlsSectionHeader>
+				}
 				<Field
 					label={t("language")}
 					childrenContainerWidth={'fixed'}>
 					<Dropdown
-						rgOptions={getAutoLanguageOptions(getLanguageTitle(defaultLanguage))
-							.concat(Object.entries(langMap)
-								.map(([lang, id]) => ({ data: id, label: getLanguageTitle(lang as Language) }))
+						rgOptions={getAutoLanguageOptions(languageTitle(provider.getDefaultLanguage()))
+							.concat(provider.languages
+								.map(l => ({ data: l, label: languageTitle(l) }))
 								.sort((a, b) => a.label.localeCompare(b.label)))}
 						selectedOption={language}
 						disabled={loadingData.loading}
 						onChange={(newVal) => {
 							setLanguage(newVal.data);
-							this.language = newVal.data;
+							provider.language = newVal.data;
 						}} />
 				</Field>
 			</DialogControlsSection>

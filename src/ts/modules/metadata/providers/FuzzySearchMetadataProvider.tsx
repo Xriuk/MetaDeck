@@ -6,7 +6,7 @@ import { closestWithLimit, getAppDetails } from "../../../util";
 import type { ProviderConfig, ProviderCache } from "../../Provider";
 import { MetadataProvider } from "../MetadataProvider";
 import { useState } from "react";
-import { DialogControlsSection, Field, SliderField } from "@decky/ui";
+import { DialogControlsSection, DialogControlsSectionHeader, Field, SliderField } from "@decky/ui";
 import { IdOverrideComponent } from "../../IdOverrideComponent";
 import { useMetaDeckState } from "../../../MetaDeckState";
 import { t } from "../../../useTranslations";
@@ -154,6 +154,7 @@ export abstract class FuzzySearchMetadataProvider<Identifier extends "steam" | "
 		return (
 			<>
 				<DialogControlsSection>
+					<DialogControlsSectionHeader>{t("settingsFuzzySearch")}</DialogControlsSectionHeader>
 					<Field
 						label={t("fuzziness")}
 						description={

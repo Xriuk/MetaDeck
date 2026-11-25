@@ -60,6 +60,7 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 
 		return this._gogProvider;
 	}
+	private _langInit = false;
 
 	override get isValid(): boolean {
 		return super.isValid && !!this.authCode;
@@ -186,7 +187,7 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 	}
 
 	private async setLanguage(){
-		if(!this.setLanguage || !this._bearer)
+		if(!this.languageSet || !this._bearer || !this.gogProvider.language)
 			return;
 
 		// Set the language if needed
@@ -197,6 +198,8 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 		});
 		if(!response.ok)
 			toasterToast(t("initError"), this);
+		else
+			this._langInit = true;
 	}
 
 	override async mount(): Promise<void> {
@@ -227,6 +230,9 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 			await this.refreshRefreshToken();
 		if(!this._userId || !this._bearer)
 			return undefined;
+
+		if(this.languageSet && !this._langInit)
+			await this.setLanguage();
 
 		const details = await getAppDetails(appId);
 		if (!details)
@@ -447,7 +453,7 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 					</Field>
 				</DialogControlsSection>
 
-				{inheritSettings(this.gogProvider)()}
+				{inheritSettings(this.gogProvider, { inherited: true })()}
 
 				<DialogControlsSection>
 					<Field

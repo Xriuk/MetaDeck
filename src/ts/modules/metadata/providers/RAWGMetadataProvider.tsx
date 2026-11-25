@@ -1,4 +1,4 @@
-import { DialogButton, DialogControlsSection, Field, SliderField, TextField } from "@decky/ui";
+import { DialogButton, DialogControlsSection, DialogControlsSectionHeader, Field, SliderField, TextField } from "@decky/ui";
 import { useState } from "react";
 import { StoreCategory, type MetadataData } from "../../../Interfaces";
 import Logger from "../../../logger";
@@ -245,6 +245,7 @@ export class RAWGMetadataProvider extends FuzzySearchMetadataProvider<"rawg">{
 		return (
 			<>
 				<DialogControlsSection>
+					<DialogControlsSectionHeader>{t("settings")}</DialogControlsSectionHeader>
 					<Field
 						label={t("apiKey")}
 						description={
@@ -269,6 +270,7 @@ export class RAWGMetadataProvider extends FuzzySearchMetadataProvider<"rawg">{
 				</DialogControlsSection>
 
 				<DialogControlsSection>
+					<DialogControlsSectionHeader>{t("settingsFuzzySearch")}</DialogControlsSectionHeader>
 					<Field
 						label={t("fuzziness")}
 						description={

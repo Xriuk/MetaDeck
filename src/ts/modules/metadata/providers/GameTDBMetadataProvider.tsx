@@ -1,8 +1,8 @@
-import { DialogControlsSection, Dropdown, Field } from "@decky/ui";
+import { DialogControlsSection, DialogControlsSectionHeader, Dropdown, Field } from "@decky/ui";
 import { useState } from "react";
 import Logger from "../../../logger";
 import { useMetaDeckState } from "../../../MetaDeckState";
-import { t, getLanguageTitle, type Language, getCurrentLanguage, getAutoLanguageOptions } from "../../../useTranslations";
+import { t, getLanguageTitle, getCurrentLanguage, getAutoLanguageOptions, getLanguages } from "../../../useTranslations";
 import type { ProviderConfig, ProviderCache } from "../../Provider";
 import { MetadataProvider } from "../MetadataProvider";
 import { separator } from "../../resolvers/MultiId/MultiIdResolver";
@@ -11,22 +11,7 @@ import { getAppDetails, toasterToast } from "../../../util";
 import { callable, fetchNoCors } from "@decky/api";
 import { MetadataData, StoreCategory } from "../../../Interfaces";
 import { FaG } from "react-icons/fa6";
-
-const langMap: Partial<Record<Language, string>> = {
-	'en': 'EN', // US
-	'ja': 'JA',
-	'fr': 'FR',
-	'de': 'DE',
-	'es': 'ES',
-
-	'it': 'IT',
-	'nl': 'NL',
-	'pt': 'PT',
-	'zhCn': 'ZHCN',
-	'zhTw': 'ZHTW',
-
-	'ko': 'KO'
-};
+import { removeAfterAndIncluding, removeBeforeAndIncluding } from "../../GamesDBResult";
 
 const wiiUrl = "https://www.gametdb.com/wiitdb.zip";
 const wiiUUrl = "https://www.gametdb.com/wiiutdb.zip";
@@ -35,7 +20,7 @@ const ps3Url = "https://www.gametdb.com/ps3tdb.zip";
 
 // GameTDB is extremely unreliable so we try the website and fallback to wayback machine
 const waybackMachineLatest = "https://web.archive.org/web/20260922134245/";
-export async function fetchGameTDBNoCors(url: string){
+export async function fetchTDBNoCors(url: string){
 	try{
 		let response = await fetchNoCors(url);
 		if(!response.ok && response.status >= 500)
@@ -69,7 +54,7 @@ type GameTDBGame = {
 };
 
 export interface GameTDBMetadataProviderConfig extends ProviderConfig<'dolphin' | 'cemu' | 'rpcs3' | 'ryujinx_serial'>{
-	// https://www.gametdb.com/Main/FAQ > Developers > Naming scheme for languages (locale lang)
+	// https://www.gametdb.com/Main/FAQ > Developers > Naming scheme for languages (locale lang) (EN, IT, ZHCN, ...)
 	language: string | null; // null will try to guess or fallback to english
 }
 
@@ -84,14 +69,14 @@ export class GameTDBMetadataProvider extends MetadataProvider<"gametdb">{
 
 	logger: Logger = new Logger(this.identifier);
 
+	private languages: string[] = [];
+
 	gametdb_get_db = callable<[string]>("gametdb_get_db");
 	gametdb_get_entry = callable<[string, string], string | null>("gametdb_get_entry");
 
-	// Retrieve selected language, try guessing, or default to english
 	get language(): string{
 		return this.config.language
-			?? langMap[getCurrentLanguage()]
-			?? langMap['en']!;
+			?? this.getDefaultLanguage();
 	}
 
 	set language(language: string | null){
@@ -103,7 +88,40 @@ export class GameTDBMetadataProvider extends MetadataProvider<"gametdb">{
 			void this.clearModuleCache();
 	}
 
+	private getDefaultLanguage(){
+		let lang = getCurrentLanguage().toUpperCase();
+		
+		// Try matching the full language
+		if(this.languages.includes(lang))
+			return lang;
+
+		// Try matching just the language
+		lang = lang.substring(0, 2);
+		if(this.languages.includes(lang))
+			return lang;
+
+		// Default to english or the first
+		if(this.languages.includes("EN"))
+			return "EN";
+		else
+			return this.languages[0];
+	}
+
 	override async mount(): Promise<void> {
+		// Retrieve available languages
+		let response = await fetchTDBNoCors("https://www.gametdb.com/Main/FAQ");
+		if(!response.ok){
+			toasterToast(t("initError"), this);
+
+			this.logger.error("Error while retrieving language list");
+		}
+
+		// FAQ lang list
+		let body = removeAfterAndIncluding(removeBeforeAndIncluding(removeBeforeAndIncluding(await response.text(), '<strong>Naming scheme for languages (locale lang):</strong><br />'), '.'), '<br />');
+		this.languages = body.split(',').map(l => l.trim());
+
+		this.logger.debug("Languages", this.languages);
+
 		// Save in backend instead of returning because there's a lot of data
 		let errors: any[] = [];
 		const urls = [
@@ -149,7 +167,17 @@ export class GameTDBMetadataProvider extends MetadataProvider<"gametdb">{
 		return locale?.[1];
 	}
 
+	override test(appId: number, external?: boolean): Promise<boolean> {
+		if(!this.languages.length)
+			return Promise.resolve(false);
+		else
+			return super.test(appId, external);
+	}
+
 	async provide(appId: number): Promise<MetadataData | undefined>{
+		if(!this.languages.length)
+			return undefined;
+
 		const details = await getAppDetails(appId);
 		if (!details)
 			return undefined;
@@ -195,6 +223,7 @@ export class GameTDBMetadataProvider extends MetadataProvider<"gametdb">{
 			entries = await this.getRPCS3GameEntries(appId);
 
 			if(entries.length){
+				cats.push(StoreCategory.FullController);
 				if(entries.some(e => e.controls?.some(c => c.type === 'move')))
 					cats.push(StoreCategory.TrackedControllerSupport);
 			}
@@ -244,18 +273,26 @@ export class GameTDBMetadataProvider extends MetadataProvider<"gametdb">{
 		const { loadingData } = useMetaDeckState();
 		const [language, setLanguage] = useState(this.config.language);
 
-		const currentLanguage = getCurrentLanguage();
-		const defaultLanguage = langMap[currentLanguage] ? currentLanguage : 'en';
+		const languages = getLanguages();
+		const languageTitle = (language: string) => {
+			// getDefaultLanguage can return undefined if no language was loaded
+			if(!language)
+				return '';
+			
+			let finalLanguage = languages.find(l => l.toUpperCase() === language);
+			return finalLanguage ? getLanguageTitle(finalLanguage) : language;
+		};
 
 		return (
 			<DialogControlsSection>
+				<DialogControlsSectionHeader>{t("settings")}</DialogControlsSectionHeader>
 				<Field
 					label={t("language")}
 					childrenContainerWidth={'fixed'}>
 					<Dropdown
-						rgOptions={getAutoLanguageOptions(getLanguageTitle(defaultLanguage))
-							.concat(Object.entries(langMap)
-								.map(([lang, id]) => ({ data: id, label: getLanguageTitle(lang as Language) }))
+						rgOptions={getAutoLanguageOptions(languageTitle(this.getDefaultLanguage()))
+							.concat(this.languages
+								.map(lang => ({ data: lang, label: languageTitle(lang) }))
 								.sort((a, b) => a.label.localeCompare(b.label)))}
 						selectedOption={language}
 						disabled={loadingData.loading}

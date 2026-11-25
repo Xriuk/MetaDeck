@@ -3,7 +3,7 @@ import {CompatdataProvider} from "../CompatdataProvider";
 import {CompatdataData, type EntryData, type IDDictionary} from "../../../Interfaces";
 import {useState} from "react";
 import {closestWithLimit, getAppDetails} from "../../../util";
-import { DialogControlsSection, Field, SliderField } from "@decky/ui";
+import { DialogControlsSection, DialogControlsSectionHeader, Field, SliderField } from "@decky/ui";
 import type Logger from "../../../logger";
 import { IdOverrideComponent } from "../../IdOverrideComponent";
 import { useMetaDeckState } from "../../../MetaDeckState";
@@ -128,6 +128,7 @@ export abstract class FuzzySearchCompatdataProvider<Identifier extends "dolphin"
 		const [overrides, setOverrides] = useState(this.overrides);
 		return (
 			<DialogControlsSection>
+				<DialogControlsSectionHeader>{t("settingsFuzzySearch")}</DialogControlsSectionHeader>
 				<Field
 					label={t("fuzziness")}
 					description={

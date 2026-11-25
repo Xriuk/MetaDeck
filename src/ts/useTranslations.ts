@@ -7,15 +7,19 @@ const extraLanguages = ['ar', 'id', 'ms'] as const;
 export type Language = LocalizationLanguage | (typeof extraLanguages)[number];
 
 export function getCurrentLanguage(): LocalizationLanguage {
-	const steamLang = window.LocalizationManager.m_rgLocalesToUse[0]
-	const lang = steamLang.replace(
-		/-([a-z])/g,
-		(_, letter: string) => letter.toUpperCase()) as LocalizationLanguage;
+	const steamLang = window.LocalizationManager.m_rgLocalesToUse[0];
+	const lang = steamLang.toLowerCase().replace(
+		/-(.)/g,
+		(_, letter) => letter.toUpperCase()) as LocalizationLanguage;
 	return isValidLanguage(lang) ? lang : 'en';
 }
 
 export function isValidLanguage(code: string): code is Language{
-	return !!(languages as any)[code] || extraLanguages.includes(code);
+	return !!(languages as any)[code] || extraLanguages.includes(code as any);
+}
+
+export function getLanguages(): Language[]{
+	return Object.keys(languages).concat(extraLanguages) as any;
 }
 
 export function useTranslations() {

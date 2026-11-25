@@ -419,7 +419,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 
 	override icon = <FaGamepad/>;
 
-	override settingsComponent = () => {
+	override settingsComponent = (props?: { inherited?: boolean }) => {
 		const { loadingData } = useMetaDeckState();
 		const [username, setUsername] = useState(this.username);
 		const [apiKey, setApiKey] = useState(this.apiKey);
@@ -433,10 +433,15 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 
 		const authUrl = "https://retroachievements.org/controlpanel.php";
 
+		// Needed for inheritSettings
+		const provider = this;
+
 		return (
 			<>
 				<DialogControlsSection>
-					<DialogControlsSectionHeader>{t("settings")}</DialogControlsSectionHeader>
+					{
+						!props?.inherited && <DialogControlsSectionHeader>{t("settings")}</DialogControlsSectionHeader>
+					}
 					<Field
 						label={t("username")}
 						description={
@@ -445,7 +450,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 								disabled={loadingData.loading}
 								onChange={(event) => {
 									setUsername(event.target.value);
-									this.username = event.target.value;
+									provider.username = event.target.value;
 								}}/>
 						} />
 					<Field
@@ -456,7 +461,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 								disabled={loadingData.loading}
 								onChange={(event) => {
 									setApiKey(event.target.value);
-									this.apiKey = event.target.value;
+									provider.apiKey = event.target.value;
 								}}/>
 						} />
 					<Field description={
@@ -468,96 +473,103 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 							{t("copyAuthUrl")}
 						</DialogButton>
 					</Field>
-					<Field
-						label={t("raSubsets")}
-						description={t("raSubsetsDesc")}>
-						<Toggle
-							value={subsets}
-							onChange={(checked) => {
-								setSubsets(checked);
-								this.subsets = checked;
-							}}/>
-					</Field>
-				</DialogControlsSection>
-
-				<DialogControlsSection>
-					<Field
-						label={t("raPoints")}
-						description={t("raPointsDesc")}>
-						<Toggle
-							value={points}
-							disabled={loadingData.loading}
-							onChange={(checked) => {
-								setPoints(checked);
-								this.points = checked;
-							}}/>
-					</Field>
-				</DialogControlsSection>
-
-				<DialogControlsSection>
-					<DialogControlsSectionHeader>{(this.module.hasAchievementSetsSupport ? t("settingsAchievementsSets") : t("settingsAchievementsPrefixes"))}</DialogControlsSectionHeader>
-					<Field
-						label={(this.module.hasAchievementSetsSupport ? t("raAchievementTypesSets") : t("raAchievementTypesPrefix"))}
-						description={(this.module.hasAchievementSetsSupport ? t("raAchievementTypesSetsDesc") : t("raAchievementTypesPrefixDesc"))}>
-						<Toggle
-							value={achievementTypes}
-							disabled={loadingData.loading}
-							onChange={(checked) => {
-								setAchievementTypes(checked);
-								this.achievementTypes = checked;
-							}}/>
-					</Field>
-					<Field
-						label={(this.module.hasAchievementSetsSupport ? t("raParentSetSets") : t("raParentSetPrefixes"))}
-						description={(this.module.hasAchievementSetsSupport ? t("raParentSetSetsDesc") : t("raParentSetPrefixesDesc"))}>
-						<Toggle
-							value={parentSets}
-							disabled={loadingData.loading}
-							onChange={(checked) => {
-								setParentSets(checked);
-								this.parentSets = checked;
-							}}/>
-					</Field>
 					{
-						this.module.hasAchievementSetsSupport ? 
-							<Field
-								label={t("raSubsetSetSets")}
-								description={!subsets ?
-									t("settingsDependencyNotMet")
-										.replace("{setting1}", t("raSubsetSetSets"))
-										.replace("{setting2}", t("raSubsets")) :
-									t("raSubsetSetSetsDesc")}
-								childrenContainerWidth={'fixed'}>
-								<Dropdown
-									rgOptions={[
-										{ data: true, label: t("settingsAchievementsCreateSetNormal") },
-										{ data: null, label: t("settingsAchievementsCreateSetDlc") },
-										{ data: false, label: t("settingsAchievementsCreateSetNone") }
-									]}
-									selectedOption={subsetsSets}
-									disabled={loadingData.loading}
-									onChange={(newVal) => {
-										setSubsetsSets(newVal.data);
-										this.subsetsSets = newVal.data;
-									}} />
-							</Field> :
-							<Field
-								label={t("raSubsetSetPrefixes")}
-								description={!subsets ?
-									t("settingsDependencyNotMet")
-										.replace("{setting1}", t("raSubsetSetPrefixes"))
-										.replace("{setting2}", t("raSubsets")) :
-									t("raSubsetSetPrefixesDesc")}>
-								<Toggle
-									value={(subsetsSets ?? true)}
-									disabled={loadingData.loading || !subsets}
-									onChange={(checked) => {
-										setSubsetsSets(checked);
-										this.subsetsSets = checked;
-									}}/>
-							</Field>
+						!props?.inherited && <Field
+							label={t("raSubsets")}
+							description={t("raSubsetsDesc")}>
+							<Toggle
+								value={subsets}
+								onChange={(checked) => {
+									setSubsets(checked);
+									provider.subsets = checked;
+								}}/>
+						</Field>
 					}
 				</DialogControlsSection>
+
+				{
+					!props?.inherited && <DialogControlsSection>
+						<DialogControlsSectionHeader>{t("settingsDetails")}</DialogControlsSectionHeader>
+						<Field
+							label={t("raPoints")}
+							description={t("raPointsDesc")}>
+							<Toggle
+								value={points}
+								disabled={loadingData.loading}
+								onChange={(checked) => {
+									setPoints(checked);
+									provider.points = checked;
+								}}/>
+						</Field>
+					</DialogControlsSection>
+				}
+
+				{
+					!props?.inherited && <DialogControlsSection>
+						<DialogControlsSectionHeader>{(provider.module.hasAchievementSetsSupport ? t("settingsAchievementsSets") : t("settingsAchievementsPrefixes"))}</DialogControlsSectionHeader>
+						<Field
+							label={(provider.module.hasAchievementSetsSupport ? t("raAchievementTypesSets") : t("raAchievementTypesPrefix"))}
+							description={(provider.module.hasAchievementSetsSupport ? t("raAchievementTypesSetsDesc") : t("raAchievementTypesPrefixDesc"))}>
+							<Toggle
+								value={achievementTypes}
+								disabled={loadingData.loading}
+								onChange={(checked) => {
+									setAchievementTypes(checked);
+									provider.achievementTypes = checked;
+								}}/>
+						</Field>
+						<Field
+							label={(provider.module.hasAchievementSetsSupport ? t("raParentSetSets") : t("raParentSetPrefixes"))}
+							description={(provider.module.hasAchievementSetsSupport ? t("raParentSetSetsDesc") : t("raParentSetPrefixesDesc"))}>
+							<Toggle
+								value={parentSets}
+								disabled={loadingData.loading}
+								onChange={(checked) => {
+									setParentSets(checked);
+									provider.parentSets = checked;
+								}}/>
+						</Field>
+						{
+							provider.module.hasAchievementSetsSupport ? 
+								<Field
+									label={t("raSubsetSetSets")}
+									description={!subsets ?
+										t("settingsDependencyNotMet")
+											.replace("{setting1}", t("raSubsetSetSets"))
+											.replace("{setting2}", t("raSubsets")) :
+										t("raSubsetSetSetsDesc")}
+									childrenContainerWidth={'fixed'}>
+									<Dropdown
+										rgOptions={[
+											{ data: true, label: t("settingsAchievementsCreateSetNormal") },
+											{ data: null, label: t("settingsAchievementsCreateSetDlc") },
+											{ data: false, label: t("settingsAchievementsCreateSetNone") }
+										]}
+										selectedOption={subsetsSets}
+										disabled={loadingData.loading}
+										onChange={(newVal) => {
+											setSubsetsSets(newVal.data);
+											provider.subsetsSets = newVal.data;
+										}} />
+								</Field> :
+								<Field
+									label={t("raSubsetSetPrefixes")}
+									description={!subsets ?
+										t("settingsDependencyNotMet")
+											.replace("{setting1}", t("raSubsetSetPrefixes"))
+											.replace("{setting2}", t("raSubsets")) :
+										t("raSubsetSetPrefixesDesc")}>
+									<Toggle
+										value={(subsetsSets ?? true)}
+										disabled={loadingData.loading || !subsets}
+										onChange={(checked) => {
+											setSubsetsSets(checked);
+											provider.subsetsSets = checked;
+										}}/>
+								</Field>
+						}
+					</DialogControlsSection>
+				}
 			</>
 		)
 	}

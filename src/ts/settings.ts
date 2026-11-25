@@ -61,6 +61,16 @@ export class Settings
 							}
 						}
 					},
+					serialstation: {
+						enabled: true,
+						excluded_apps: [],
+						language: null,
+						resolvers: {
+							rpcs3: {
+								enabled: true
+							}
+						}
+					},
 					titledb: {
 						enabled: true,
 						excluded_apps: [],
@@ -257,6 +267,8 @@ export class Settings
 						achievement_types: false, // Weird categories, we'll disable them by default
 						dlcs: true,
 						title_updates: true, // Separate categories but not DLCs
+						ta_flags: true,
+						ta_hide_unachievable: true,
 						ta_fuzziness: 15, // Allows adding " (Xbox 360)" to the game name
 						ta_overrides: {},
 						dbox_fuzziness: 15, // Allows mapping "<Name> Map Pack" to just "<Name>"
@@ -324,7 +336,8 @@ export class Settings
 					lizardbyte: {},
 					ra: {},
 					titledb: {},
-					dbox: {}
+					dbox: {},
+					serialstation: {}
 				}
 			},
 			compatdata: {
@@ -517,6 +530,20 @@ export class Settings
 			let savedData: ConfigData = JSON.parse(buffer || "{}");
 
 			// Migrate versions if needed
+			if(savedData.version != version){
+				// If we have no version we assume 4.0.0
+				if(!savedData.version)
+					savedData.version = "4.0.0";
+
+				// If we are lower than 4.2.0 and we have achievement types set to true we disable TA flags
+				if(savedData.modules?.achievements?.providers?.xenia?.achievement_types &&
+					savedData.version.localeCompare("4.2.0", undefined, { numeric: true }) < 0){
+					
+					this.logger.debug("Migrating Xenia achievements provider achievement types/TA flags");
+
+					savedData.modules.achievements.providers.xenia.ta_flags = false;
+				}
+			}
 			savedData.version = version;
 
 			this.configData = merge({}, Settings.defaultConfig, savedData);
