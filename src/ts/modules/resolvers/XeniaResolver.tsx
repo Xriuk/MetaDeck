@@ -10,7 +10,7 @@ export interface XeniaResolverConfig extends ResolverConfig{
 }
 
 export interface XeniaResolverCache extends ResolverCache{
-	title_ids: Record<number, string | null>;
+	title_ids: Record<number, string | null>; // Shares cache
 }
 
 // Returns title id (eg: 545107D1)

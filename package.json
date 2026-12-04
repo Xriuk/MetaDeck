@@ -17,11 +17,13 @@
 		"decky",
 		"plugin",
 		"steam-deck",
-		"deck"
+		"deck",
+		"steam-machine",
+		"machine"
 	],
-	"author": "Kernel Panic <aaronkoonce25@gmail.com>",
 	"contributors": [
-		"Xriuk"
+		"Kernel Panic <aaronkoonce25@gmail.com>",
+		"Xriuk <info@xriuk.com>"
 	],
 	"license": "GPL-3",
 	"bugs": {

@@ -17,6 +17,7 @@ import { XeniaAchievementsProvider, type XeniaAchievementsProviderCache, type Xe
 import { GOGAchievementsProvider, type GOGAchievementsProviderCache, type GOGAchievementsProviderConfig } from "./providers/GOGAchievementsProvider";
 import { ELibraryAssetType } from "@decky/ui/dist/globals/steam-client/App";
 import dlcRibbon from '../../../../assets/dlc-ribbon.png';
+import { ShadPS4AchievementsProvider, type ShadPS4AchievementsProviderCache, type ShadPS4AchievementsProviderConfig } from "./providers/ShadPS4AchievementsProvider";
 
 const headerWidth = 460;
 const headerHeight = 215;
@@ -109,8 +110,71 @@ function cropAndOverlayDlcRibbon(imageOrUrl: string): Promise<string>{
 	});
 }
 
+type GetGameAchievementsType = {
+	achievements: {
+		internal_name: string; // Unique per game (not per set)
+		localized_name: string;
+		localized_desc: string;
+		icon: string;
+		icon_gray: string;
+		hidden: boolean;
+		player_percent_unlocked: string; // ???
+		internal_key: number; // Unique per game (not per set)
+		min_progress_int?: number;
+		max_progress_int?: number;
+		groupid?: number; // 0/undefined for base
+		archived: boolean; // Should be false for events/timed achievements(?)
+		progress_type: number; // Enum ???
+		min_progress_float?: number;
+		max_progress_float?: number;
+	}[];
+	schema_version: number; // Can be 0(?)
+	groups: {
+		groupid: number; // 0 is reserved for base game
+		localized_name: string; // Localized name of group, should be "" for group id 0
+		dlcappid: number; // 0 for none
+		archived: boolean; // Should be false
+		developeronly: boolean; // Should be false
+		order: number; // 0-based, base game should be 0, and others can be sorted
+		ispublic: boolean; // Should be true
+		total_achievements: number;
+		completion_achievements: number;
+	}[];
+	schema_hash: number; // Can be 0(?)
+};
+
+type GetGlobalAchievementPercentagesType = {
+	achievements: {
+		internal_key: number;
+		player_percent_unlocked: number; // flAchieved Percentage of players who achieved (0-100), min should be 0.1 by default
+	}[];
+	groups: {
+		groupid: number;
+		player_percent_completed: number; // Min of flAchieved of achievements in group
+	}[];
+};
+
+type GetUserAchievementsType = {
+	achievements: {
+		internal_key: number;
+		unlocked: boolean;
+		unlock_time: number;
+		progress_int?: number;
+		progress_float?: number;
+	}[];
+	schema_version: number;
+	schema_hash: number;
+	groups: {
+		groupid: number,
+		is_achievable: boolean,
+		completed_achievements: number,
+		is_completed: boolean, // Should be true if all completed
+		time_completed: number; // Should be max unlock_time of all achievements in group
+	}[];
+};
+
 type CacheEvent = {
-	type: "added" | "removed" | "updated";
+	type: "added" | "removed" | "updated" | "observerResultsUpdated";
 	query: {
 		queryKey: any[];
 		state: {
@@ -131,7 +195,31 @@ type CacheEvent = {
 			status: "success" | "error";
 		};
 	};
+	action: {
+		data?: any;
+		dataUpdatedAt: number; // Date.getTime()
+		type: "success" | "error";
+	}
 };
+
+type AchievementsSchemaType = {
+	appid: number;
+	groups: {
+		achievements: {
+			icon_achieved?: string;
+			icon_unachieved?: string;
+		}[];
+	}[];
+};
+type AppDefaultInfo = {
+	appid: number;
+	success: number; // 1
+	visible: boolean; // true
+	name: string;
+	type: number; // 0 game, 4 dlc
+}
+
+const imageUrlRegex = /((?:https?:\/\/|data:image\/).+?)(?=https?:\/\/|data:image\/|$)/g;
 
 const maxDlcs = 4096;
 
@@ -151,6 +239,7 @@ export interface AchievementsCache extends ModuleCache<AchievementsProviderCache
 export interface AchievementsProviderConfigs{
 	ra: RetroAchievementsAchievementsProviderConfig;
 	rpcs3: RPCS3AchievementsProviderConfig;
+	shadps4: ShadPS4AchievementsProviderConfig;
 	xenia: XeniaAchievementsProviderConfig;
 	gog: GOGAchievementsProviderConfig;
 }
@@ -158,6 +247,7 @@ export interface AchievementsProviderConfigs{
 export interface AchievementsProviderCaches{
 	ra: RetroAchievementsAchievementsProviderCache;
 	rpcs3: RPCS3AchievementsProviderCache;
+	shadps4: ShadPS4AchievementsProviderCache;
 	xenia: XeniaAchievementsProviderCache;
 	gog: GOGAchievementsProviderCache;
 }
@@ -171,6 +261,7 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 	public hasAchievementSetsSupport!: boolean; // Assigned in addMounts, not assigning because overrides addMounts otherwise
 	private queryCache?: {
 		getQueryCache(): {
+			findAll(options: { predicate: (query: CacheEvent['query']) => boolean; }): CacheEvent['query'][];
 			subscribe(callback: (event: CacheEvent) => void): () => void; // Returns function to call to unsubscribe
 			notify(event: CacheEvent): void;
 		};
@@ -183,6 +274,7 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 	providers: AchievementsProvider<any>[] = [
 		new RetroAchievementsAchievementsProvider(this),
 		new RPCS3AchievementsProvider(this),
+		new ShadPS4AchievementsProvider(this),
 		new XeniaAchievementsProvider(this),
 		new GOGAchievementsProvider(this)
 	];
@@ -519,38 +611,6 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 			// DEV: maybe move all patches to getQueryCache?
 
 			// Retrieve achievements
-			type GetGameAchievementsType = {
-				achievements: {
-					internal_name: string; // Unique per game (not per set)
-					localized_name: string;
-					localized_desc: string;
-					icon: string;
-					icon_gray: string;
-					hidden: boolean;
-					player_percent_unlocked: string; // ???
-					internal_key: number; // Unique per game (not per set)
-					min_progress_int?: number;
-					max_progress_int?: number;
-					groupid?: number; // 0/undefined for base
-					archived: boolean; // Should be false for events/timed achievements(?)
-					progress_type: number; // Enum ???
-					min_progress_float?: number;
-					max_progress_float?: number;
-				}[];
-				schema_version: number; // Can be 0(?)
-				groups: {
-					groupid: number; // 0 is reserved for base game
-					localized_name: string; // Localized name of group, should be "" for group id 0
-					dlcappid: number; // 0 for none
-					archived: boolean; // Should be false
-					developeronly: boolean; // Should be false
-					order: number; // 0-based, base game should be 0, and others can be sorted
-					ispublic: boolean; // Should be true
-					total_achievements: number;
-					completion_achievements: number;
-				}[];
-				schema_hash: number; // Can be 0(?)
-			};
 			async function fetchGameAchievements(appId: number, ret: Promise<any>): Promise<any>{
 				let data = await module.fetchDataAsync(appId);
 
@@ -615,6 +675,10 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 				let newResponse = response.__proto__.constructor.InitFromObject(response.Body().__proto__.constructor, result);
 				newResponse.Hdr().set_eresult(1);
 
+				// Something is editing the cache outside of events,
+				// so we cannot track it and we attempt to fix it whenever we can
+				module.fixAchievementIcons();
+
 				return newResponse;
 			}
 			mounts.addPatchMount({
@@ -635,16 +699,6 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 			});
 
 			// Retrieve rarity
-			type GetGlobalAchievementPercentagesType = {
-				achievements: {
-					internal_key: number;
-					player_percent_unlocked: number; // flAchieved Percentage of players who achieved (0-100), min should be 0.1 by default
-				}[];
-				groups: {
-					groupid: number;
-					player_percent_completed: number; // Min of flAchieved of achievements in group
-				}[];
-			};
 			async function fetchAchievementPercentages(appId: number, ret: Promise<any>): Promise<any>{
 				let data = await module.fetchDataAsync(appId);
 
@@ -699,24 +753,6 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 			});
 
 			// Retrieve progress
-			type GetUserAchievementsType = {
-				achievements: {
-					internal_key: number;
-					unlocked: boolean;
-					unlock_time: number;
-					progress_int?: number;
-					progress_float?: number;
-				}[];
-				schema_version: number;
-				schema_hash: number;
-				groups: {
-					groupid: number,
-					is_achievable: boolean,
-					completed_achievements: number,
-					is_completed: boolean, // Should be true if all completed
-					time_completed: number; // Should be max unlock_time of all achievements in group
-				}[];
-			};
 			async function fetchUserAchievements(appId: number, ret: Promise<any>): Promise<any>{
 				let data = await module.fetchDataAsync(appId);
 
@@ -781,60 +817,21 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 				}
 			});
 
-			type AchievementsSchemaType = {
-				appid: number;
-				groups: {
-					achievements: {
-						icon_achieved?: string;
-						icon_unachieved?: string;
-					}[];
-				}[];
-			};
-			type AppDefaultInfo = {
-				appid: number;
-				success: number; // 1
-				visible: boolean; // true
-				name: string;
-				type: number; // 0 game, 4 dlc
-			}
+			
 			let cacheFixSubscription: () => void;
-			const imageUrlRegex = /((?:https?:\/\/|data:image\/).+?)(?=https?:\/\/|data:image\/|$)/g;
-			function isUnpatched(url?: string): boolean{
-				let match = url?.match(imageUrlRegex);
-				return !!match?.length && match.length > 1;
-			}
-			function patch(url: string): string{
-				return url.match(imageUrlRegex)![1];
-			}
 			// Every branch in this patch should have a stop condition, not to cause loops when editing and re-sending the events
 			mounts.addMount({
 				mount(){
 					cacheFixSubscription = module.queryCache!.getQueryCache().subscribe(event => {
-						if(event.type !== 'added' && event.type !== 'updated')
+						//if(event.query.queryKey.length >= 3 && event.query.queryKey[0] === "achievements" && event.query.queryKey[2] === "schema")
+						//	console.log("cache", event.type, event);
+
+						if(event.type !== 'added' && event.type !== 'updated' && event.type !== 'observerResultsUpdated')
 							return;
 
-						// Fix achievement icons urls
-						if(event.query.queryKey.length >= 3 && event.query.queryKey[0] === "achievements" &&
-							event.query.queryKey[2] === "schema" && event.query.state.data &&
-							appStore.GetAppOverviewByAppID((event.query.state.data as AchievementsSchemaType).appid).app_type == SteamAppTypeShortcut &&
-							(event.query.state.data as AchievementsSchemaType).groups
-								.some(g => g.achievements.some(a => isUnpatched(a.icon_achieved) || isUnpatched(a.icon_unachieved)))){
-
-							// Patch the urls
-							for(let group of (event.query.state.data as AchievementsSchemaType).groups){
-								for(let achievement of group.achievements){
-									if(isUnpatched(achievement.icon_achieved))
-										achievement.icon_achieved = patch(achievement.icon_achieved!);
-									if(isUnpatched(achievement.icon_unachieved))
-										achievement.icon_unachieved = patch(achievement.icon_unachieved!);
-								}
-							}
-
-							event.query.state.dataUpdatedAt = new Date().getTime();
-
-							// Send an update event, in case someone else is subscribed
-							setTimeout(() => module.queryCache!.getQueryCache().notify(event));
-						}
+						// Fix icons
+						if(module.isUnpatchedAchievementsQuery(event.query))
+							module.fixQueryItemsAchievementIcons([event.query], event.type);
 
 						// Add info about custom DLCs
 						if(event.query.queryKey.length >= 3 && event.query.queryKey[0] === "StoreItem" &&
@@ -966,6 +963,66 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 		}
 		else
 			module.hasAchievementSetsSupport = false;
+	}
+
+	
+	private isUnpatchedAchievementIcon(url?: string): boolean{
+		let match = url?.match(imageUrlRegex);
+			return !!match?.length && match.length > 1;
+	}
+
+	private patchAchievementIcon(url: string): string{
+		return url.match(imageUrlRegex)![1];
+	}
+
+	private isUnpatchedAchievementsQuery(query: CacheEvent['query']){
+		return query.queryKey.length >= 3 &&
+			query.queryKey[0] === "achievements" && query.queryKey[2] === "schema" &&
+			query.state.data && appStore.GetAppOverviewByAppID((query.state.data as AchievementsSchemaType).appid).app_type == SteamAppTypeShortcut &&
+			(query.state.data as AchievementsSchemaType).groups
+				.some(g => g.achievements.some(a => this.isUnpatchedAchievementIcon(a.icon_achieved) || this.isUnpatchedAchievementIcon(a.icon_unachieved)));
+	}
+
+	private fixAchievementIcons(){
+		let queryItems = this.queryCache?.getQueryCache()?.findAll({
+			predicate: query => this.isUnpatchedAchievementsQuery(query)
+		});
+		if(!queryItems?.length)
+			return;
+
+		this.fixQueryItemsAchievementIcons(queryItems);
+	}
+
+	private fixQueryItemsAchievementIcons(queryItems: CacheEvent['query'][], type: CacheEvent['type'] = "updated"){
+		if(!queryItems?.length)
+			return;
+
+		for(let item of queryItems){
+			// Patch the urls
+			for(let group of (item.state.data as AchievementsSchemaType).groups){
+				for(let achievement of group.achievements){
+					if(this.isUnpatchedAchievementIcon(achievement.icon_achieved))
+						achievement.icon_achieved = this.patchAchievementIcon(achievement.icon_achieved!);
+					if(this.isUnpatchedAchievementIcon(achievement.icon_unachieved))
+						achievement.icon_unachieved = this.patchAchievementIcon(achievement.icon_unachieved!);
+				}
+			}
+
+			item.state.dataUpdatedAt = new Date().getTime();
+		}
+
+		// Send an update event, in case someone is subscribed
+		// DEV: this is not ideal, since it takes some time and we get a bunch of violations in the console,
+		// maybe find a better way to do this
+		setTimeout(() => queryItems.forEach(item => this.queryCache?.getQueryCache().notify({
+			type: type,
+			query: item,
+			action: {
+				type: 'success',
+				data: item.state.data,
+				dataUpdatedAt: item.state.dataUpdatedAt
+			}
+		})));
 	}
 
 	progressDescription(data?: AchievementsData): string{
@@ -1127,6 +1184,16 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 		];
 	}
 
+	override fetchData(appId: number): AchievementsData | undefined {
+		let data = super.fetchData(appId);
+
+		// Something is editing the cache outside of events,
+		// so we cannot track it and we attempt to fix it whenever we can
+		this.fixAchievementIcons();
+
+		return data;
+	}
+
 	override async fetchDataAsync(appId: number): Promise<AchievementsData | undefined> {
 		let data = await super.fetchDataAsync(appId);
 
@@ -1136,6 +1203,10 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 					dlc.image = await cropAndOverlayDlcRibbon(dlc.image);
 			}
 		}
+
+		// Something is editing the cache outside of events,
+		// so we cannot track it and we attempt to fix it whenever we can
+		this.fixAchievementIcons();
 
 		return data;
 	}

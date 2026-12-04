@@ -131,10 +131,12 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 		let language = this.language;
 		let locale = locales.find(l => l.locale === language && predicate(l));
 
-		// If we haven't found anything we try retrieving default
-		let def = this.getDefaultLanguage();
-		if(language !== def)
-			locale ??= locales.find(l => l.locale === def && predicate(l));
+		// If we haven't found anything we try retrieving english
+		if(!locale){
+			locale = locales.find(l => l.locale === "en-us" && predicate(l))
+				?? locales.find(l => l.locale === "en-gb" && predicate(l))
+				?? locales.find(l => l.locale.startsWith("en-") && predicate(l));
+		}
 		
 		return locale;
 	}

@@ -36,6 +36,7 @@ vscode and intellj IDEA run configs are included
 ## Credits
 
 Thanks to:
+- [PkgToolBox](https://github.com/seregonwar/PkgToolBox) for PS4 ESFM decryption tool
 - [SerialStation](https://www.serialstation.com) for PlayStation compatibility and accessibility support
 - [wit](https://wit.wiimm.de/wit/) for Wii id6 extraction tool
 - [WudCompress](https://github.com/cemu-project/WudCompress) and [wudecrypt](https://github.com/maki-chan/wudecrypt) for WiiU serial extraction references

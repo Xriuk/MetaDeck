@@ -36,6 +36,24 @@ const langMap: Partial<Record<Language, number>> = {
 	'ru': 12
 };
 
+enum TrueAchievementsFlags{
+	StoryCompleted = 1 << 1,
+	TimeDate = 1 << 4,
+	CumulativeMinus = 1 << 9,
+	MultiplePlaythroughsRequired = 1 << 10,
+	PartlyDiscontinuedUnobtainable = 1 << 11,
+	Level = 1 << 13,
+	Discontinued = 1 << 16,
+	Unobtainable = 1 << 17,
+	Missable = 1 << 19,
+	Viral = 1 << 22,
+	CumulativePlus = 1 << 23,
+	Collectable = 1 << 24,
+	DifficultySpecific = 1 << 26,
+	MainStoryline = 1 << 27,
+	OnlineGameMode = 1 << 31
+}
+
 const dlcPackedOffset = 2000;
 
 // - DLC/Update achievements are stored inside /home/deck/Emulation/roms/xbox360/content/0000000000000000/<gameTitleId> (16 zeroes):
@@ -79,7 +97,7 @@ type XeniaGameAchievements = {
 	dlcs?: XeniaGameContent;
 	tus?: XeniaGameContent;
 	rarity?: Record<number, number | null>;
-	taFlags?: Record<number, string[]>; // TrueAchievements flags
+	taFlags?: Record<number, number>; // TrueAchievements flags bitmask
 };
 
 type XeniaGameAchievementsStats = XeniaGameAchievements & {
@@ -731,6 +749,8 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 				}
 			}
 
+			// Retrieve TrueAchievements achievement/DLC/TU mappings and flags
+			// Also retrieve DLC banners from DBox
 			if(achievements.achievements.length){
 				let slug = this.taOverrides[appId];
 				if(!slug){
@@ -760,7 +780,7 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 
 						let setName: string | undefined;
 						let isTU = false;
-						let isBase = false;
+						let isBase = true; // If we have no DLCs or TUs it's all base game achievements
 						for(let node of doc.body.children){
 							if(node.classList.contains('dlc')){
 								setName = undefined;
@@ -821,9 +841,6 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 									
 									let name: string | undefined;
 									for(let liNode of childNode.children){
-										if(!liNode.classList.contains('title') || liNode.nodeName !== 'A')
-											continue;
-
 										if(liNode.nodeName === 'A' && liNode.classList.contains('title')){
 											name = (liNode as HTMLAnchorElement).text;
 
@@ -846,10 +863,8 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 											}
 										}
 										else if(liNode.classList.contains('info') && name && achievementsNames[name]){
-											let flags = liNode.querySelector("i[class^='flg-']")?.getAttribute('title')
-												?.split(/[\r\n]+/)
-												.map(f => removeAfterAndIncluding(f, ' - ').trim());
-											if(flags?.length){
+											let flags = parseInt(liNode.querySelector("i[class^='flg-']")?.className.replace("flg-", "") ?? '0', 16);
+											if(flags){
 												achievements.taFlags ??= {};
 												achievements.taFlags[achievementsNames[name]] = flags;
 											}
@@ -972,7 +987,10 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 		let ownedTuNames = await call<[string, string], string[]>("xenia_get_title_updates_owned_names", this.userPath, titleId);
 
 		// Base game, title updates, DLCs
-		for(let group of [{ name: '' } as NonNullable<typeof achievements.tus>['list'][number]].concat(achievements.tus?.list ?? []).concat(achievements.dlcs?.list ?? [])){
+		for(let group of [{ name: '' } as NonNullable<typeof achievements.tus>['list'][number]]
+			.concat(achievements.tus?.list ?? [])
+			.concat(achievements.dlcs?.list ?? [])){
+
 			let isBase = group.name === '';
 			let isDlc = !isBase && achievements.dlcs?.list.includes(group);
 			let multipleSets = (isDlc ? multipleDLCs : multipleTUs);
@@ -1049,7 +1067,7 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 							achievements: []
 						},
 						{
-							name: baseName + t("xeniaTaFlagsOnlineMode"),
+							name: baseName + t("xeniaTaFlagsOnlineGameMode"),
 							dlc: dlcIndex,
 							achievements: []
 						},
@@ -1113,16 +1131,18 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 
 		for(let achievement of achievements.achievements){
 			let tuIndex = achievements.tus?.achievements[achievement.id];
-			let dlcIndex = achievements.dlcs?.achievements[achievement.id];
 			let achievementGroupId = 0;
 			if(tuIndex !== undefined){
 				if(multipleTUs)
 					achievementGroupId = 1 + tuIndex;
 			}
-			else if(dlcIndex !== undefined && multipleDLCs)
-				achievementGroupId = 1 + (achievements.tus?.list.length ?? 0) + dlcIndex;
+			else {
+				let dlcIndex = achievements.dlcs?.achievements[achievement.id];
+				if(dlcIndex !== undefined && multipleDLCs)
+					achievementGroupId = 1 + (achievements.tus?.list.length ?? 0) + dlcIndex;
+			}
 
-			let groupId = achievementGroupId * (this.achievementTypes ? 7 : 1);
+			let groupId = achievementGroupId * (this.taFlags ? 12 : (this.achievementTypes ? 7 : 1));
 
 			//this.logger.debug(`${appId} achievement group`, achievement.id, tuIndex, dlcIndex, achievementGroupId, groupId);
 
@@ -1145,69 +1165,63 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 
 			let achievementDescription: string | undefined = undefined;
 			if(this.taFlags){
-				let originalGroupId = groupId;
-				for(let flag of (achievements.taFlags?.[achievement.id] ?? [])){
-					switch(flag){
-					case 'Multiple Playthroughs Required':
+				let flags = achievements.taFlags?.[achievement.id] ?? 0;
+				if(flags){
+					if(flags & TrueAchievementsFlags.MultiplePlaythroughsRequired){
 						groupId += 1;
 						if(!this.module.hasAchievementSetsSupport)
 							achievementDescription = t("xeniaTaFlagsMultiplePlaythroughsRequired");
-						break;
-					case 'Missable':
+					}
+					else if(flags & TrueAchievementsFlags.Missable){
 						groupId += 2;
 						if(!this.module.hasAchievementSetsSupport)
 							achievementDescription = t("xeniaTaFlagsMissable");
-						break;
-					case 'Story Completed':
+					}
+					else if(flags & TrueAchievementsFlags.StoryCompleted){
 						groupId += 3;
 						if(!this.module.hasAchievementSetsSupport)
 							achievementDescription = t("xeniaTaFlagsStoryCompleted");
-						break;
-					case 'Main Storyline':
+					}
+					else if(flags & TrueAchievementsFlags.MainStoryline){
 						groupId += 4;
 						if(!this.module.hasAchievementSetsSupport)
 							achievementDescription = t("xeniaTaFlagsMainStoryline");
-						break;
-					case 'Difficulty Specific':
+					}
+					else if(flags & TrueAchievementsFlags.DifficultySpecific){
 						groupId += 5;
 						if(!this.module.hasAchievementSetsSupport)
 							achievementDescription = t("xeniaTaFlagsDifficultySpecific");
-						break;
-					case 'Time/Date':
+					}
+					else if(flags & TrueAchievementsFlags.TimeDate){
 						groupId += 6;
 						if(!this.module.hasAchievementSetsSupport)
 							achievementDescription = t("xeniaTaFlagsTimeDate");
-						break;
-					case 'Viral':
+					}
+					else if(flags & TrueAchievementsFlags.Viral){
 						groupId += 7;
 						if(!this.module.hasAchievementSetsSupport)
 							achievementDescription = t("xeniaTaFlagsViral");
-						break;
-					case 'Online Mode':
+					}
+					else if(flags & TrueAchievementsFlags.OnlineGameMode){
 						groupId += 8;
 						if(!this.module.hasAchievementSetsSupport)
-							achievementDescription = t("xeniaTaFlagsOnlineMode");
-						break;
-					case 'Collectable':
+							achievementDescription = t("xeniaTaFlagsOnlineGameMode");
+					}
+					else if(flags & TrueAchievementsFlags.Collectable){
 						groupId += 9;
 						if(!this.module.hasAchievementSetsSupport)
 							achievementDescription = t("xeniaTaFlagsCollectable");
-						break;
-					case 'Cumulative +':
-					case 'Cumulative -':
+					}
+					else if((flags & TrueAchievementsFlags.CumulativeMinus) || (flags & TrueAchievementsFlags.CumulativePlus)){
 						groupId += 10;
 						if(!this.module.hasAchievementSetsSupport)
 							achievementDescription = t("xeniaTaFlagsCumulative");
-						break;
-					case 'Level':
+					}
+					else if(flags & TrueAchievementsFlags.Level){
 						groupId += 11;
 						if(!this.module.hasAchievementSetsSupport)
 							achievementDescription = t("xeniaTaFlagsLevel");
-						break;
 					}
-					
-					if(groupId != originalGroupId)
-						break;
 				}
 			}
 			else if(this.achievementTypes){
@@ -1245,6 +1259,17 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 				}
 			}
 
+			let achievable = true;
+			if(this.taHideUnachievable){
+				let flags = achievements.taFlags?.[achievement.id];
+				if(flags && ((flags & TrueAchievementsFlags.Discontinued) ||
+					(flags & TrueAchievementsFlags.PartlyDiscontinuedUnobtainable) ||
+					(flags & TrueAchievementsFlags.Unobtainable))){
+
+					achievable = false;
+				}
+			}
+
 			result.groups[groupId].achievements.push({
 				bAchieved: achieved,
 				bHidden: achievement.flags?.secret === true,
@@ -1260,8 +1285,7 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 				strID: achievement.id.toString(),
 				strImage: achievement.icon,
 				strName: achievement.name,
-				achievable: !this.taHideUnachievable || !achievements.taFlags?.[achievement.id]
-					?.some(f => f === 'Discontinued' || f === 'Partly Discontinued/Unobtainable' || f === 'Unobtainable')
+				achievable: achievable
 			});
 		}
 		
@@ -1326,6 +1350,10 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 			.replace("{xeniaFile}", "Account") + "  \n" +
 			t("xeniaUserPathInstructions") + "  \n" +
 			`![Xenia Profile Menu](${xeniaProfile})`;
+
+		const achievementTypesMarkdown = (this.module.hasAchievementSetsSupport ? t("xeniaAchievementTypesSetsDesc") : t("xeniaAchievementTypesPrefixDesc")) + "  \n" +
+			t("settingsMutuallyExclusive")
+				.replace("{setting}", (this.module.hasAchievementSetsSupport ? t("xeniaTaFlagsSets") : t("xeniaTaFlagsPrefixes")));
 
 		const taFlagsMarkdown = (this.module.hasAchievementSetsSupport ? t("xeniaTaFlagsSetsDesc") : t("xeniaTaFlagsPrefixesDesc")) + "  \n" +
 			t("settingsMutuallyExclusive")
@@ -1415,9 +1443,7 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 					<DialogControlsSectionHeader>{(this.module.hasAchievementSetsSupport ? t("settingsAchievementsSets") : t("settingsAchievementsPrefixes"))}</DialogControlsSectionHeader>
 					<Field
 						label={(this.module.hasAchievementSetsSupport ? t("xeniaAchievementTypesSets") : t("xeniaAchievementTypesPrefix"))}
-						description={(this.module.hasAchievementSetsSupport ? t("xeniaAchievementTypesSetsDesc") : t("xeniaAchievementTypesPrefixDesc")) +
-							t("settingsMutuallyExclusive")
-								.replace("{setting}", (this.module.hasAchievementSetsSupport ? t("xeniaTaFlagsSets") : t("xeniaTaFlagsPrefixes")))}>
+						description={<Markdown>{achievementTypesMarkdown}</Markdown>}>
 						<Toggle
 							value={achievementTypes}
 							disabled={loadingData.loading}

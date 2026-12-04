@@ -11,7 +11,7 @@ import Logger from "../../../logger";
 import { SiGogdotcom } from "react-icons/si";
 import { useState } from "react";
 import { useMetaDeckState } from "../../../MetaDeckState";
-import { DialogButton, DialogControlsSection, Field, TextField, Toggle } from "@decky/ui";
+import { DialogButton, DialogControlsSection, DialogControlsSectionHeader, Field, TextField, Toggle } from "@decky/ui";
 import React from "react";
 import { Markdown } from "../../../markdown";
 
@@ -53,7 +53,7 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 	private _gogProvider?: GOGMetadataProvider;
 	get gogProvider(): GOGMetadataProvider{
 		if(!this._gogProvider){
-			this._gogProvider = this.module.providers.find(p => p instanceof GOGMetadataProvider);
+			this._gogProvider = this.state.modules.metadata.providers.find(p => p instanceof GOGMetadataProvider);
 			if(!this._gogProvider)
 				this._gogProvider = new GOGMetadataProvider(this.state.modules.metadata);
 		}
@@ -115,6 +115,10 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 
 		if(current != data)
 			void this.clearModuleCache();
+	}
+
+	override get enabled(): boolean {
+		return false;	
 	}
 
 	private async retrieveRefreshToken(code: string, silent = false): Promise<void>{
@@ -204,8 +208,6 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 
 	override async mount(): Promise<void> {
 		await this.refreshRefreshToken();
-
-		await this.setLanguage();
 	}
 
 	override async test(appId: number, external = false): Promise<boolean> {
@@ -396,9 +398,21 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 		};
 		void refresh();
 
+		const markdown = t("gogApiKeyInstructions")
+			.replace("{gogUrl}", `[auth.gog.com/auth](${authUrl})`)
+			.replace("{gogRedirect}",
+				"`" + 
+				redirectUri.split("://")[0] +
+				"://..." +
+				(redirectUri.indexOf('?') ? `?${redirectUri.split('?')[1]}&` : `/${redirectSplit[redirectSplit.length-1]}?`) +
+				"code=<" +
+				t("gogApiKeyInstructionsToken") +
+				">`");
+
 		return (
 			<>
 				<DialogControlsSection>
+					<DialogControlsSectionHeader>{t("settings")}</DialogControlsSectionHeader>
 					<Field
 						label={t("apiKey")}
 						description={
@@ -420,18 +434,7 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 								}
 							</>
 						} />
-					<Field description={
-							<Markdown>{t("gogApiKeyInstructions")
-								.replace("{gogUrl}", `[auth.gog.com/auth](${authUrl})`)
-								.replace("{gogRedirect}",
-									"`" + 
-									redirectUri.split("://")[0] +
-									"://..." +
-									(redirectUri.indexOf('?') ? `?${redirectUri.split('?')[1]}&` : `/${redirectSplit[redirectSplit.length-1]}?`) +
-									"code=<" +
-									t("gogApiKeyInstructionsToken") +
-									">`")}</Markdown>
-					}>
+					<Field description={<Markdown>{markdown}</Markdown>}>
 						<DialogButton
 							onClick={() => void copyToClipboard(authUrl)}>
 							{t("copyAuthUrl")}
@@ -456,6 +459,7 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 				{inheritSettings(this.gogProvider, { inherited: true })()}
 
 				<DialogControlsSection>
+					<DialogControlsSectionHeader>{(this.module.hasAchievementSetsSupport ? t("settingsAchievementsSets") : t("settingsAchievementsPrefixes"))}</DialogControlsSectionHeader>
 					<Field
 						label={(this.module.hasAchievementSetsSupport ? t("gogRarityLevelsSets") : t("gogRarityLevelsPrefix"))}
 						description={(this.module.hasAchievementSetsSupport ? t("gogRarityLevelsSetsDesc") : t("gogRarityLevelsPrefixDesc"))}>

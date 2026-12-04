@@ -19,6 +19,7 @@ from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Tuple
 from helpers import get_ssl_context # type: ignore
+from Crypto.Cipher import AES
 
 logging.basicConfig(
 	filename="/tmp/metadeck.log",
@@ -33,8 +34,8 @@ SFO_MAGIC = b"\x00\x50\x53\x46" # PSF
 
 TROPHYTRP_ENTRY_SIZE = 64
 TROPHYTRP_MAX_ENTRIES = 4096
-TROPHYTRP_HEADER_SIZE_V1 = 48
-TROPHYTRP_HEADER_SIZE_V2 = 64
+TROPHYTRP_HEADER_SIZE_V1_2 = 64
+TROPHYTRP_HEADER_SIZE_V3 = 96
 TROPHYTRP_MAGIC = b"\xDC\xA2\x4D\x00"
 
 TROPUSR_HEADER_SIZE = 48
@@ -44,6 +45,12 @@ TROPHY_STATE_ENTRY_HEADER_SIZE = 16
 TROPHY_STATE_TABLE_TYPE = 6
 TROPHY_STATE_ENTRY_CONTENTS_SIZE = 96
 TROPHY_STATE_ENTRY_SIZE = TROPHY_STATE_ENTRY_HEADER_SIZE + TROPHY_STATE_ENTRY_CONTENTS_SIZE
+
+SHADPS4_NPBIND_MAGIC = b"\xD2\x94\xA0\x18"
+SHADPS4_TROPHY_KEY = bytes([
+	0x21, 0xF4, 0x1A, 0x6B, 0xAD, 0x8A, 0x1D, 0x3E,
+	0xCA, 0x7A, 0xD5, 0x86, 0xC1, 0x01, 0xB7, 0xA9
+])
 
 
 GDFX_MAGIC = b"MICROSOFT*XBOX*MEDIA"
@@ -211,6 +218,142 @@ class Plugin:
 			return Plugin.gog_her[id]
 
 
+	# REF: https://github.com/justin-delano/PlayniteAchievements/blob/24b1bcab770277a645ef93f52795823739e0ae0e/source/Providers/RPCS3/Rpcs3TrpArchiveReader.cs#L46
+	# https://www.psdevwiki.com/ps4/Trophy00.trp
+	def playstation_parse_trp_directory(self, trp_bytes: bytes) -> Dict[str, Tuple[int, int]]:
+		magic = trp_bytes[0:4]
+		if magic != TROPHYTRP_MAGIC:
+			raise ValueError(f"Invalid TRP magic header: {magic.hex()}")
+
+		# Header unpacked according to PS3 TRP structure (Big-Endian)
+		# Version (4B), File size (8B), Element Count (4B)...
+		version, _, element_count = struct.unpack(">IQI", trp_bytes[4:20])
+
+		if element_count > TROPHYTRP_MAX_ENTRIES:
+			raise ValueError("Too many entries in TRP archive.")
+
+		# https://www.psdevwiki.com/ps3/TROPHY.TRP
+		# https://www.psdevwiki.com/ps4/Trophy00.trp
+		header_size = TROPHYTRP_HEADER_SIZE_V1_2 if version <= 2 else TROPHYTRP_HEADER_SIZE_V3
+
+		file_directory = {}
+		current_offset = header_size
+
+		for _ in range(element_count):
+			entry_data = trp_bytes[current_offset : current_offset + TROPHYTRP_ENTRY_SIZE]
+			if len(entry_data) < TROPHYTRP_ENTRY_SIZE:
+				break
+
+			# 32-byte null-padded filename, 8-byte offset, 8-byte size
+			raw_name, offset, size = struct.unpack(">32sQQ", entry_data[0:48])
+			filename = raw_name.split(b"\x00")[0].decode("ascii", errors="ignore")
+
+			file_directory[filename] = (offset, size)
+			current_offset += TROPHYTRP_ENTRY_SIZE
+
+		return file_directory
+
+	def playstation_get_all_trophies_file(self, file_bytes: bytes):
+		result = {'trophies': []}
+
+		trophyconf = xmltodict.parse(file_bytes, force_list=['group', 'trophy'])['trophyconf'] # type: ignore
+		if 'npcommid' in trophyconf:
+			result['npcommid'] = trophyconf['npcommid'] # type: ignore
+		if 'title-name' in trophyconf:
+			if not 'game' in result:
+				result['game'] = {} # type: ignore
+			result['game']['name'] = trophyconf['title-name'] # type: ignore
+		if 'title-detail' in trophyconf:
+			if not 'game' in result:
+				result['game'] = {} # type: ignore
+			result['game']['detail'] = trophyconf['title-detail'] # type: ignore
+		if 'group' in trophyconf:
+			for group in trophyconf['group']:
+				if not 'groups' in result:
+					result['groups'] = [] # type: ignore
+				result['groups'].append({
+					'id': group['@id'],
+					'name': group['name'] if 'name' in group else None,
+					'detail': group['detail'] if 'detail' in group else None
+				})
+		if 'trophy' in trophyconf:
+			for trophy in trophyconf['trophy']:
+				res = {
+					'id': trophy['@id'],
+					'hidden': trophy['@hidden'] != 'no' if '@hidden' in trophy else None,
+					'type': trophy['@ttype'],
+					'name':  trophy['name'] if 'name' in trophy else '',
+					'detail':  trophy['detail'] if 'detail' in trophy else '',
+					'pid': trophy['@pid'] if '@pid' in trophy else None,
+					'gid': trophy['@gid'] if '@gid' in trophy else None
+				}
+
+				# Unlock data (PS4)
+				if '@unlockstate' in trophy:
+					res['unlockstate'] = trophy['@unlockstate']
+				if '@timestamp' in trophy:
+					res['timestamp'] = trophy['@timestamp']
+
+				result['trophies'].append(res)
+
+		return result
+	
+	def playstation_get_icon_game(self, trp_path: str, type: str, id: str) -> str:
+		trp_bytes = None
+		trp = {}
+		try:
+			with open(trp_path, 'rb') as file:
+				trp_bytes = file.read()
+				trp = Plugin.playstation_parse_trp_directory(self, trp_bytes)
+		except:
+			return ''
+		
+		# Icons are not encrypted, so they can be used for PS3 and PS4
+		if f'{type}{id}.PNG' in trp:
+			entry = trp[f'{type}{id}.PNG']
+			encoded_string = base64.b64encode(trp_bytes[entry[0]:entry[0] + entry[1]]).decode('utf-8')
+			return "data:image/png;base64," + encoded_string
+		else:
+			return ''
+
+	def playstation_merge_lang_result(self, result: dict, lang_result: dict) -> None:
+		if 'game' in lang_result:
+			if 'name' in lang_result['game']:
+				if not 'game' in result:
+					result['game'] = {} # type: ignore
+				result['game']['name'] = lang_result['game']['name'] # type: ignore
+			if 'detail' in lang_result['game']:
+				if not 'game' in result:
+					result['game'] = {} # type: ignore
+				result['game']['detail'] = lang_result['game']['detail'] # type: ignore
+
+		if 'groups' in lang_result and len(lang_result['groups']) > 0:
+			for group in lang_result['groups']:
+				if not 'id' in group:
+					continue
+				
+				for original_group in result['groups']:
+					if 'id' in original_group and original_group['id'] == group['id']:
+						if 'name' in group:
+							original_group['name'] = group['name']
+						if 'detail' in group:
+							original_group['detail'] = group['detail']
+						break
+
+		if 'trophies' in lang_result and len(lang_result['trophies']) > 0:
+			for trophy in lang_result['trophies']:
+				if not 'id' in trophy:
+					continue
+				
+				for original_trophy in result['trophies']:
+					if 'id' in original_trophy and original_trophy['id'] == trophy['id']:
+						if 'name' in trophy:
+							original_trophy['name'] = trophy['name']
+						if 'detail' in trophy:
+							original_trophy['detail'] = trophy['detail']
+						break
+
+
 	async def rpcs3_get_titleid(self, rom_path: str) -> str | None:
 		path = rom_path + "/PARAM.SFO"
 		if not os.path.isfile(path):
@@ -266,61 +409,6 @@ class Plugin:
 	async def rpcs3_check_hdd_path(self, hdd_path: str) -> bool:
 		return os.path.isdir(hdd_path)
 	
-	# REF: https://github.com/justin-delano/PlayniteAchievements/blob/24b1bcab770277a645ef93f52795823739e0ae0e/source/Providers/RPCS3/Rpcs3TrpArchiveReader.cs#L46
-	def rpcs3_parse_trp_directory(self, trp_bytes: bytes) -> Dict[str, Tuple[int, int]]:
-		magic = trp_bytes[0:4]
-		if magic != TROPHYTRP_MAGIC:
-			raise ValueError(f"Invalid TRP magic header: {magic.hex()}")
-
-		# Header unpacked according to PS3 TRP structure (Big-Endian)
-		# Magic (4B), Version (4B), File size (8B), Element Count (4B)...
-		_, version, _, element_count = struct.unpack(
-			">4sIQI", trp_bytes[0:20]
-		)
-
-		if element_count > TROPHYTRP_MAX_ENTRIES:
-			raise ValueError("Too many entries in TRP archive.")
-
-		header_candidates = [ TROPHYTRP_HEADER_SIZE_V2, TROPHYTRP_HEADER_SIZE_V1 ] if version >= 2 else [ TROPHYTRP_HEADER_SIZE_V1, TROPHYTRP_HEADER_SIZE_V2 ]
-		header_size = -1
-		for candidate in header_candidates:
-			if header_size != -1 or candidate + (element_count * TROPHYTRP_ENTRY_SIZE) > len(trp_bytes):
-				continue
-
-			character = False
-			terminated = False
-			for i in range(TROPHYTRP_ENTRY_SIZE):
-				value = trp_bytes[candidate + i]
-				if value == 0:
-					terminated = True
-				elif terminated or value < 0x20 or value > 0x7E:
-					break
-				else:
-					character = True
-			
-			if character and terminated:
-				header_size = candidate
-
-		if header_size == -1:
-			raise ValueError("Invalid TRP archive header.")
-
-		file_directory = {}
-		current_offset = header_size
-
-		for _ in range(element_count):
-			entry_data = trp_bytes[current_offset : current_offset + TROPHYTRP_ENTRY_SIZE]
-			if len(entry_data) < TROPHYTRP_ENTRY_SIZE:
-				break
-
-			# 32-byte null-padded filename, 8-byte offset, 8-byte size
-			raw_name, offset, size = struct.unpack(">32sQQ", entry_data[0:48])
-			filename = raw_name.split(b"\x00")[0].decode("ascii", errors="ignore")
-
-			file_directory[filename] = (offset, size)
-			current_offset += TROPHYTRP_ENTRY_SIZE
-
-		return file_directory
-
 	async def rpcs3_get_trophy_dir_paths(self, rom_path: str) -> list[str]:
 		if rom_path is None or rom_path == "":
 			return []
@@ -331,41 +419,6 @@ class Plugin:
 
 		return next(os.walk(dir))[1]
 	
-	def rpcs3_get_all_trophies_file(self, file_bytes: bytes):
-		result = {'trophies': []}
-
-		trophyconf = xmltodict.parse(file_bytes, force_list=['group'])['trophyconf']
-		if 'title-name' in trophyconf:
-			if not 'game' in result:
-				result['game'] = {} # type: ignore
-			result['game']['name'] = trophyconf['title-name'] # type: ignore
-		if 'title-detail' in trophyconf:
-			if not 'game' in result:
-				result['game'] = {} # type: ignore
-			result['game']['detail'] = trophyconf['title-detail'] # type: ignore
-		if 'group' in trophyconf:
-			for group in trophyconf['group']:
-				if not 'groups' in result:
-					result['groups'] = [] # type: ignore
-				result['groups'].append({
-					'id': group['@id'],
-					'name': group['name'] if 'name' in group else None,
-					'detail': group['detail'] if 'detail' in group else None
-				})
-		if 'trophy' in trophyconf:
-			for trophy in trophyconf['trophy']:
-				result['trophies'].append({
-					'id': trophy['@id'],
-					'hidden': trophy['@hidden'] != 'no' if '@hidden' in trophy else None,
-					'type': trophy['@ttype'],
-					'name':  trophy['name'] if 'name' in trophy else '',
-					'detail':  trophy['detail'] if 'detail' in trophy else '',
-					'pid': trophy['@pid'] if '@pid' in trophy else None, # Platinum is pid -1 with id 000, main game is pid 000, dlcs are not
-					'gid': trophy['@gid'] if '@gid' in trophy else None
-				})
-
-		return result
-
 	async def rpcs3_get_all_trophies_user(self, user_path: str, trophy_id: str) -> str:
 		path = user_path + "/trophy/" + trophy_id + "/TROPCONF.SFM"
 		if not os.path.isfile(path):
@@ -373,7 +426,7 @@ class Plugin:
 			return json.dumps(result)
 
 		with open(path, 'rb') as file:
-			return json.dumps(Plugin.rpcs3_get_all_trophies_file(self, file.read()))
+			return json.dumps(Plugin.playstation_get_all_trophies_file(self, file.read()))
 	
 	async def rpcs3_get_all_trophies_game(self, trp_path: str, locale: str) -> str:
 		result = {'trophies': []}
@@ -383,47 +436,29 @@ class Plugin:
 		try:
 			with open(trp_path, 'rb') as file:
 				trp_bytes = file.read()
-				trp = Plugin.rpcs3_parse_trp_directory(self, trp_bytes)
+				trp = Plugin.playstation_parse_trp_directory(self, trp_bytes)
 		except:
 			return json.dumps(result)
 
 		# Load info from TROPCONF.SFM
 		if 'TROPCONF.SFM' in trp:
 			entry = trp['TROPCONF.SFM']
-			result = Plugin.rpcs3_get_all_trophies_file(self, trp_bytes[entry[0]:entry[0] + entry[1]])
+			result = Plugin.playstation_get_all_trophies_file(self, trp_bytes[entry[0]:entry[0] + entry[1]])
 
 		# Try retrieving in order: the requested language, English or default
 		if 'trophies' in result and len(result['trophies']) > 0:
 			lang_result = {'trophies': []}
 			if f'TROP_{locale}.SFM' in trp:
 				entry = trp[f'TROP_{locale}.SFM']
-				lang_result = Plugin.rpcs3_get_all_trophies_file(self, trp_bytes[entry[0]:entry[0] + entry[1]])
+				lang_result = Plugin.playstation_get_all_trophies_file(self, trp_bytes[entry[0]:entry[0] + entry[1]])
+			elif locale != '01' and locale != '18' and ('TROP_01.SFM' in trp or 'TROP_18.SFM' in trp):
+				entry = trp[f'TROP_{('01' if 'TROP_01.SFM' in trp else '18')}.SFM']
+				lang_result = Plugin.playstation_get_all_trophies_file(self, trp_bytes[entry[0]:entry[0] + entry[1]])
 			elif 'TROP.SFM' in trp:
 				entry = trp['TROP.SFM']
-				lang_result = Plugin.rpcs3_get_all_trophies_file(self, trp_bytes[entry[0]:entry[0] + entry[1]])
+				lang_result = Plugin.playstation_get_all_trophies_file(self, trp_bytes[entry[0]:entry[0] + entry[1]])
 
-			if 'game' in lang_result:
-				if 'name' in lang_result['game']:
-					if not 'game' in result:
-						result['game'] = {} # type: ignore
-					result['game']['name'] = lang_result['game']['name'] # type: ignore
-				if 'detail' in lang_result['game']:
-					if not 'game' in result:
-						result['game'] = {} # type: ignore
-					result['game']['detail'] = lang_result['game']['detail'] # type: ignore
-
-			if 'trophies' in lang_result and len(lang_result['trophies']) > 0:
-				for trophy in lang_result['trophies']:
-					if not 'id' in trophy:
-						continue
-					
-					for original_trophy in result['trophies']:
-						if 'id' in original_trophy and original_trophy['id'] == trophy['id']:
-							if 'name' in trophy:
-								original_trophy['name'] = trophy['name']
-							if 'detail' in trophy:
-								original_trophy['detail'] = trophy['detail']
-							break
+			Plugin.playstation_merge_lang_result(self, result, lang_result)
 
 		return json.dumps(result)
 
@@ -439,31 +474,14 @@ class Plugin:
 	async def rpcs3_get_trophy_icon_user(self, user_path: str, trophy_id: str, id: str) -> str:
 		return Plugin.rpcs3_get_icon_user(self, user_path, trophy_id, 'TROP', id)
 
-	def rpcs3_get_icon_game(self, trp_path: str, type: str, id: str) -> str:
-		trp_bytes = None
-		trp = {}
-		try:
-			with open(trp_path, 'rb') as file:
-				trp_bytes = file.read()
-				trp = Plugin.rpcs3_parse_trp_directory(self, trp_bytes)
-		except:
-			return ''
-		
-		if f'{type}{id}.PNG' in trp:
-			entry = trp[f'{type}{id}.PNG']
-			encoded_string = base64.b64encode(trp_bytes[entry[0]:entry[0] + entry[1]]).decode('utf-8')
-			return "data:image/png;base64," + encoded_string
-		else:
-			return ''
-
 	async def rpcs3_get_trophy_icon_game(self, trp_path: str, id: str) -> str:
-		return Plugin.rpcs3_get_icon_game(self, trp_path, 'TROP', id)
+		return Plugin.playstation_get_icon_game(self, trp_path, 'TROP', id)
 
 	async def rpcs3_get_group_icon_user(self, user_path: str, trophy_id: str, id: str) -> str:
 		return Plugin.rpcs3_get_icon_user(self, user_path, trophy_id, 'GR', id)
 	
 	async def rpcs3_get_group_icon_game(self, trp_path: str, id: str) -> str:
-		return Plugin.rpcs3_get_icon_game(self, trp_path, 'GR', id)
+		return Plugin.playstation_get_icon_game(self, trp_path, 'GR', id)
 
 	async def rpcs3_get_all_trophies_status(self, user_path: str, trophy_id: str) -> str:
 		parsed_states = {}
@@ -564,6 +582,229 @@ class Plugin:
 
 	async def rpcs3_check_rap_file(self, user_path: str, content_id: str) -> bool:
 		return os.path.isfile(user_path + "/exdata/" + content_id + ".rap")
+
+
+	async def shadps4_get_titleid(self, shortcut_path: str) -> str | None:
+		if not os.path.isfile(shortcut_path):
+			return None
+
+		with open(shortcut_path, 'r') as file:
+			match = re.search(r'\/home\/deck\/.+\/(.+)\/eboot\.bin', file.read())
+			if match is not None:
+				return match.group(1)
+
+		return None
+
+	async def shadps4_check_user_path(self, user_path: str) -> bool:
+		return os.path.isdir(user_path + "/savedata")
+
+	async def shadps4_check_roms_path(self, roms_path: str) -> bool:
+		return os.path.isdir(roms_path + "/shortcuts")
+
+	async def shadps4_check_dlcs_path(self, dlcs_path: str) -> bool:
+		return os.path.isdir(dlcs_path)
+
+	async def shadps4_get_trophy_dir_files(self, rom_path: str) -> list[str]:
+		if rom_path is None or rom_path == "":
+			return []
+			
+		dir = rom_path + "/sce_sys/trophy"
+		if not os.path.isdir(dir):
+			return []
+
+		files = next(os.walk(dir))[2]
+		files.sort()
+
+		return files
+
+	async def shadps4_get_trophy_ids(self, rom_path: str) -> list[str]:
+		if rom_path is None or rom_path == "":
+			return []
+			
+		file_path = rom_path + "/sce_sys/npbind.dat"
+		if not os.path.isfile(file_path):
+			return []
+
+		ids = []
+
+		with open(file_path, 'rb') as file:
+			npbind_bytes = file.read()
+
+			magic = npbind_bytes[0:4]
+			if magic != SHADPS4_NPBIND_MAGIC:
+				raise ValueError(f"Invalid npbind magic header: {magic.hex()}")
+
+			# Version (4B), File size (8B), Entry size (8B), Entry count (8B)
+			entry_size, entry_count = struct.unpack(">QQ", npbind_bytes[16:32])
+
+			current_offset = 128
+
+			for _ in range(entry_count):
+				entry_data = npbind_bytes[current_offset : current_offset + entry_size]
+				if len(entry_data) < entry_size:
+					break
+
+				block_offset = 0
+
+				for _ in range(4):
+					block_type, block_size = struct.unpack(">HH", entry_data[block_offset : block_offset + 4])
+					if block_type == 16:
+						ids.append(entry_data[block_offset + 4 : block_offset + 4 + block_size].decode('ascii'))
+						break
+
+					block_offset += 4 + block_size
+
+				current_offset += entry_size
+
+		return ids
+
+	# https://github.com/seregonwar/PkgToolBox/blob/cd6827050c4922908882cedaf18dd560602f4ce5/Utilities/Trophy/ESMFDecrypter.py#L28
+	def shadps4_decrypt_esfm_file(self, encrypted_data: bytes, trophy_id: str) -> bytes:
+		iv_zero = bytes([0] * 16)
+		cipher = AES.new(SHADPS4_TROPHY_KEY, AES.MODE_CBC, iv_zero)
+		key = cipher.encrypt(trophy_id.ljust(16, '\0').encode())
+
+		try:
+			iv = encrypted_data[:16]
+			dec = AES.new(key, AES.MODE_CBC, iv).decrypt(encrypted_data[16:])
+			return ''.join(chr(b) for b in dec if 32 <= b <= 126 or b in (9, 10, 13)).encode('utf-8')
+		except Exception:
+			iv = iv_zero
+			dec = AES.new(key, AES.MODE_CBC, iv).decrypt(encrypted_data)
+			return ''.join(chr(b) for b in dec if 32 <= b <= 126 or b in (9, 10, 13)).encode('utf-8')
+
+	async def shadps4_get_all_trophies_installed(self, user_path: str, trophy_id: str, locale: str) -> str:
+		result = {'trophies': []}
+
+		# Like /home/deck/.local/share/shadPS4/home/1000 -> Like /home/deck/.local/share/shadPS4/trophy/<trophy_id>/Xml/
+		path = user_path + "/../../trophy/" + trophy_id + "/Xml/"
+		if not os.path.isdir(path):
+			return json.dumps(result)
+
+		# Load info from TROPCONF.XML
+		if os.path.isfile(path + "TROPCONF.XML"):
+			try:
+				with open(path + "TROPCONF.XML", 'rb') as file:
+					file_bytes = file.read()
+					result = Plugin.playstation_get_all_trophies_file(self, file_bytes)
+			except:
+				return json.dumps(result)
+
+		# Try retrieving in order: the requested language, English or default
+		if 'trophies' in result and len(result['trophies']) > 0:
+			lang_result = {'trophies': []}
+			if os.path.isfile(path + f'TROP_{locale}.XML'):
+				try:
+					with open(path + f'TROP_{locale}.XML', 'rb') as file:
+						file_bytes = file.read()
+						lang_result = Plugin.playstation_get_all_trophies_file(self, file_bytes)
+				except:
+					return json.dumps(result)
+			elif locale != '01' and locale != '18' and (os.path.isfile(path + 'TROP_01.XML') or os.path.isfile(path + 'TROP_18.XML')):
+				try:
+					with open(path + f'TROP_{('01' if os.path.isfile(path + 'TROP_01.XML') else '18')}.XML', 'rb') as file:
+						file_bytes = file.read()
+						lang_result = Plugin.playstation_get_all_trophies_file(self, file_bytes)
+				except:
+					return json.dumps(result)
+			elif os.path.isfile(path + 'TROP.XML'):
+				try:
+					with open(path + 'TROP.XML', 'rb') as file:
+						file_bytes = file.read()
+						lang_result = Plugin.playstation_get_all_trophies_file(self, file_bytes)
+				except:
+					return json.dumps(result)
+
+			Plugin.playstation_merge_lang_result(self, result, lang_result)
+
+		return json.dumps(result)
+		
+	async def shadps4_get_all_trophies_game(self, trp_path: str, trophy_id: str, locale: str) -> str:
+		result = {'trophies': []}
+
+		trp_bytes = None
+		trp = {}
+		try:
+			with open(trp_path, 'rb') as file:
+				trp_bytes = file.read()
+				trp = Plugin.playstation_parse_trp_directory(self, trp_bytes)
+		except:
+			return json.dumps(result)
+
+		# Decrypt and load info from TROPCONF.ESFM (we also check that npcommid matches)
+		if 'TROPCONF.ESFM' in trp:
+			entry = trp['TROPCONF.ESFM']
+			tmp_res = Plugin.playstation_get_all_trophies_file(self, Plugin.shadps4_decrypt_esfm_file(self, trp_bytes[entry[0]:entry[0] + entry[1]], trophy_id))
+			if not 'npcommid' in tmp_res or tmp_res['npcommid'] == trophy_id:
+				result = tmp_res
+		
+		# Try retrieving in order: the requested language, English or default (we also check that npcommid matches)
+		if 'trophies' in result and len(result['trophies']) > 0:
+			lang_result = {'trophies': []}
+			if f'TROP_{locale}.ESFM' in trp:
+				entry = trp[f'TROP_{locale}.ESFM']
+				tmp_res = Plugin.playstation_get_all_trophies_file(self, Plugin.shadps4_decrypt_esfm_file(self, trp_bytes[entry[0]:entry[0] + entry[1]], trophy_id))
+				if not 'npcommid' in tmp_res or tmp_res['npcommid'] == trophy_id:
+					lang_result = tmp_res
+			elif 'TROP.ESFM' in trp:
+				entry = trp['TROP.ESFM']
+				tmp_res = Plugin.playstation_get_all_trophies_file(self, Plugin.shadps4_decrypt_esfm_file(self, trp_bytes[entry[0]:entry[0] + entry[1]], trophy_id))
+				if not 'npcommid' in tmp_res or tmp_res['npcommid'] == trophy_id:
+					lang_result = tmp_res
+
+			Plugin.playstation_merge_lang_result(self, result, lang_result)
+
+		return json.dumps(result)
+
+	def shadps4_get_icon_installed(self, user_path: str, trophy_id: str, type: str, id: str) -> str:
+		# Like /home/deck/.local/share/shadPS4/home/1000 -> Like /home/deck/.local/share/shadPS4/trophy/<trophy_id>/Icons/
+		path = user_path + "/../../trophy/" + trophy_id + "/Icons/" + type + id + ".PNG"
+		if not os.path.isfile(path):
+			return ''
+		
+		with open(path, "rb") as image_file:
+			encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
+			return "data:image/png;base64," + encoded_string
+
+	async def shadps4_get_trophy_icon_installed(self, user_path: str, trophy_id: str, id: str) -> str:
+		return Plugin.shadps4_get_icon_installed(self, user_path, trophy_id, 'TROP', id)
+
+	async def shadps4_get_trophy_icon_game(self, trp_path: str, id: str) -> str:
+		return Plugin.playstation_get_icon_game(self, trp_path, 'TROP', id)
+	
+	async def shadps4_get_group_icon_installed(self, user_path: str, trophy_id: str, id: str) -> str:
+		return Plugin.shadps4_get_icon_installed(self, user_path, trophy_id, 'GR', id)
+	
+	async def shadps4_get_group_icon_game(self, trp_path: str, id: str) -> str:
+		return Plugin.playstation_get_icon_game(self, trp_path, 'GR', id)
+
+	async def shadps4_get_all_trophies_status(self, user_path: str, trophy_id: str) -> str:
+		parsed_states = {}
+
+		path = user_path + "/trophy/" + trophy_id + ".xml"
+		if not os.path.isfile(path):
+			return json.dumps(parsed_states)
+
+		try:
+			with open(path, 'rb') as file:
+				file_bytes = file.read()
+				result = Plugin.playstation_get_all_trophies_file(self, file_bytes)
+				if 'trophies' in result and len(result['trophies']) > 0:
+					for trophy in result['trophies']:
+						if not 'id' in trophy:
+							continue
+						
+						parsed_states[str(trophy['id']).zfill(3)] = {
+							'unlocked': trophy['unlockstate'] == 'true' if 'unlockstate' in trophy else False,
+							'unlock_time_utc': trophy['timestamp'] if 'timestamp' in trophy else None
+						}
+		except:
+			pass
+
+		return json.dumps(parsed_states)
+	
+	async def shadps4_check_dlc(self, dlcs_path: str, title_id: str, entitlement_label: str) -> bool:
+		return os.path.isfile(dlcs_path + "/" + title_id + "/" + entitlement_label + "/sce_sys/param.sfo")
 
 
 	# Inspired by https://github.com/valters-tomsons/PS2-Game-Title-Finder/tree/master
@@ -1304,7 +1545,7 @@ class Plugin:
 
 		with zipfile.ZipFile(temp_filename, 'r') as zip_ref:
 			xml_bytes = zip_ref.read(filename.replace('.zip', '.xml'))
-			datafile = xmltodict.parse(xml_bytes, encoding='utf-8', force_list=['locale', 'control'])['datafile']
+			datafile = xmltodict.parse(xml_bytes, encoding='utf-8', force_list=['locale', 'control'])['datafile'] # type: ignore
 			for game in datafile['game']:
 				if not 'id' in game:
 					continue

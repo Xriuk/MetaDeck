@@ -219,9 +219,15 @@ export function toasterToast(
 	});
 }
 
-export function stripHtml(str: string){
+export function replaceHtmlNewLines<Type extends string | undefined>(str: Type): string | (undefined extends Type ? undefined : never){
 	if(!str)
-		return str;
+		return str as any;
+	else
+		return str.replace(/<br\s*\/?>/g, "\n").trim();
+}
+export function stripHtml<Type extends string | undefined>(str: Type): string | (undefined extends Type ? undefined : never){
+	if(!str)
+		return str as any;
 	else
 		return str.replace(/<\/?[^>]+(>|$)/g, "").trim();
 }

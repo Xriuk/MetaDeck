@@ -1,6 +1,6 @@
 import { call, callable, fetchNoCors, FileSelectionType, openFilePicker } from "@decky/api";
 import Logger from "../../../logger";
-import { t, getLanguageTitle, getCurrentLanguage, type Language, getAutoLanguageOptions } from "../../../useTranslations";
+import { t, getLanguageTitle, getCurrentLanguage, type Language, getAutoLanguageOptions, isValidLanguage } from "../../../useTranslations";
 import type { ProviderConfig, ProviderCache } from "../../Provider";
 import { AchievementsProvider } from "../AchievementsProvider";
 import { SteamAppTypeShortcut, type AchievementsData, type IDDictionary } from "../../../Interfaces";
@@ -36,7 +36,8 @@ type SerialStationStoreProducts = {
 	}[];
 };
 
-const langMap: Partial<Record<Language, string>> = {
+// https://www.psdevwiki.com/ps3/Languages
+export const ps3Languages = {
 	'ja': '00',
 	'en': '01', // US
 	'fr': '02',
@@ -46,27 +47,28 @@ const langMap: Partial<Record<Language, string>> = {
 	'it': '05',
 	'nl': '06',
 	'pt': '07',
-	'ptBr': '17',
 	'ru': '08',
-
 	'ko': '09',
-	'zhCn': '11',
-	'zhTw': '10',
+
+	'ch': '10', // Country
+	'zh': '11',
 	'fi': '12',
 	'sv': '13',
-									
 	'da': '14',
+
 	'no': '15',
 	'pl': '16',
-	// '18' is en UK
+	'br': '17', // Country
+	'gb': '18', // Country (UK)
 	'tr': '19'
-};
+} as const;
 
-// Hierarchy: set > group (gid)/pid (000 + N + -1) > trophies
+// Hierarchy: set > group (gid) (000 + N) > trophies
 // ICON0.PNG - Base game icon
 // GR001.PNG - Group icon
 // TROP000.PNG - Trophy icon
-type RPCS3GameTrophies = {
+export type PlayStationTrophies = {
+	npcommid?: string;
 	game?: {
 		name?: string;
 		detail?: string;
@@ -79,7 +81,7 @@ type RPCS3GameTrophies = {
 	}[];
 	trophies: {
 		id: string;
-		pid: string; // If gid is not null pid is ignored, if gid is null and pid is not "000" (except Platinum, id = "000"), then it is assumed to be a generic dlc
+		pid: string;
 		gid?: string; // If non null is named dlc
 		hidden?: boolean;
 		type: 'P' | 'G' | 'S' | 'B';
@@ -91,33 +93,32 @@ type RPCS3GameTrophies = {
 	rarity?: Pick<UserThinTrophy, 'trophyId' | 'trophyEarnedRate'>[];
 };
 
-type RPCS3TrophyStatus = {
+export type PlaystationTrophyStatus = {
 	unlocked?: boolean;
 	unlock_time_utc?: number; // UNIX timestamp
 };
 
-type RPCS3GameTrophiesStats = RPCS3GameTrophies & {
-	progress?: Record<string, RPCS3TrophyStatus>
+export type PlayStationTrophiesStats = PlayStationTrophies & {
+	progress?: Record<string, PlaystationTrophyStatus>
 };
 
 export interface RPCS3AchievementsProviderConfig extends ProviderConfig<'rpcs3_npwr'>{
 	// Like /home/deck/Emulation/storage/rpcs3/dev_hdd0/home/00000001
 	user_path: string;
 	// https://github.com/justin-delano/PlayniteAchievements/blob/24b1bcab770277a645ef93f52795823739e0ae0e/source/Providers/RPCS3/Rpcs3TrophyParser.cs#L789
-	// https://www.psdevwiki.com/ps3/Languages
-	language: string | null; // null will try to guess or fallback to english
+	language: keyof typeof ps3Languages | null; // null will try to guess or fallback to english
 	psn_npsso: string; // 64-chars token to access PSN API
 
 	trophy_categories: boolean;
 	trophy_sets: boolean; // Multiple trophy sets
-	trophy_groups: boolean; // Multiple groups inside one trophy set (Main (000) + ... + Default (-1))
+	trophy_groups: boolean; // Multiple groups inside one trophy set (Main (000) + ...)
 
 	dlc_ownership: boolean; // If true will check if the DLCs in trophy groups are owned/installed
 	dlc_overrides: IDDictionary; // Packed appId and dlcId: ''
 }
 
 export interface RPCS3AchievementsProviderCache extends ProviderCache{
-	game_trophies: Record<number, Record<string, RPCS3GameTrophies> | null>; // Cached without icons, or from RAWG, for each trophy id
+	game_trophies: Record<number, Record<string, PlayStationTrophies> | null>; // Cached without icons, or from RAWG, for each trophy id
 }
 
 /**
@@ -130,9 +131,7 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 
 	logger = new Logger(this.identifier);
 
-	private rpcs3_check_user_path = callable<[string], string | null>("rpcs3_check_user_path");
-	private rpcs3_get_all_trophies_game = callable<[string, string], string>("rpcs3_get_all_trophies_game");
-	private rpcs3_get_all_trophies_user = callable<[string, string], string>("rpcs3_get_all_trophies_user");
+	private rpcs3_get_all_trophies_game = callable<[string, typeof ps3Languages[keyof typeof ps3Languages]], string>("rpcs3_get_all_trophies_game");
 	private rpcs3_get_trophy_icon_game = callable<[string, string], string>("rpcs3_get_trophy_icon_game");
 	private rpcs3_get_group_icon_game = callable<[string, string], string>("rpcs3_get_group_icon_game");
 
@@ -169,14 +168,12 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 		void this.saveConfig();
 	}
 
-	// Retrieve selected language, try guessing, or default to english
-	get language(): string{
+	get language(): keyof typeof ps3Languages{
 		return this.config.language
-			?? langMap[getCurrentLanguage()]
-			?? langMap['en']!;
+			?? this.getDefaultLanguage();
 	}
 
-	set language(language: string | null){
+	set language(language: keyof typeof ps3Languages | null){
 		let current = this.language;
 		this.config.language = language;
 		void this.saveConfig();
@@ -265,8 +262,29 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 	}
 
 
-	get gameTrophies(): Record<number, Record<string, RPCS3GameTrophies> | null>{
+	get gameTrophies(): Record<number, Record<string, PlayStationTrophies> | null>{
 		return this.cache.game_trophies;
+	}
+
+	private getDefaultLanguage(): keyof typeof ps3Languages{
+		let lang = getCurrentLanguage();
+		
+		// Try matching the full language
+		if((ps3Languages as any)[lang])
+			return lang as any;
+
+		// Try matching specific cases 
+		if(lang === "es419")
+			return "es";
+		else if(lang === "ptBr")
+			return "br";
+		else if(lang === "zhCn")
+			return "zh";
+		else if(lang === "zhTw")
+			return "ch";
+
+		// Default to english
+		return "en";
 	}
 
 	private async checkUserPath(silent = false){
@@ -275,12 +293,12 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 
 		
 		try{
-			this._username = await this.rpcs3_check_user_path(this.userPath) ?? undefined;
+			this._username = await call<[string], string | null>("rpcs3_check_user_path", this.userPath) ?? undefined;
 			if(!this._username)
 				throw new Error("");
 
 			if(!this.resolvers[0].hddPath)
-				this.resolvers[0].hddPath = this.userPath.split('/dev_hdd0/home/')[0] + '/dev_hdd0/';
+				this.resolvers[0].hddPath = this.userPath.split('/dev_hdd0/home/')[0] + '/dev_hdd0';
 		}
 		catch{
 			if(!silent){
@@ -298,7 +316,6 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 
 		if(this.PSNNPSSO){
 			try{
-				// DEV: https://github.com/SteamDeckHomebrew/decky-loader/issues/960
 				const accessCodeResponse = await DeckyPluginLoader.legacyFetchNoCors(
 					'https://ca.account.sony.com/api/authz/v3/oauth/authorize?' + new URLSearchParams({
 						access_type: "offline",
@@ -321,25 +338,6 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 				}
 				else{
 					const accessCode = new URLSearchParams(accessCodeResponse.result.headers["Location"]!.split("redirect/")[1]).get('code')!;
-					/*const accessCodeResponse = await fetchNoCors('https://ca.account.sony.com/api/authz/v3/oauth/authorize?' + new URLSearchParams({
-							access_type: "offline",
-							client_id: "09515159-7237-4370-9b40-3806e67c0891",
-							redirect_uri: "com.scee.psxandroid.scecompcall://redirect",
-							response_type: "code",
-							scope: "psn:mobile.v2.core psn:clientapp"
-						}).toString(), {
-						headers: {
-							Cookie: `npsso=${this.state.settings.rpcs3.npsso}`
-						},
-						redirect: 'manual'
-					});
-					if(!accessCodeResponse.headers.get("location")?.includes("?code=")){
-						throw new Error(`
-							There was a problem retrieving your PSN access code. Is your NPSSO code valid?
-							To get a new NPSSO code, visit https://ca.account.sony.com/api/v1/ssocookie.`);
-					}
-					const accessCode = new URLSearchParams(accessCodeResponse.headers.get("location")!.split("redirect/")[1]).get('code')!;*/
-
 					const psnTokens = await (await fetchNoCors('https://ca.account.sony.com/api/authz/v3/oauth/token', {
 						method: 'POST',
 						headers: psnHeaders,
@@ -375,6 +373,7 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 		if(this.gameTrophies[appId] === null)
 			return undefined;
 		
+		// Trophy ids match trophy folders/files
 		const trophyIds = (await this.resolve(appId))?.toString().split(separator);
 		if(!trophyIds?.length){
 			this.gameTrophies[appId] = null;
@@ -395,12 +394,13 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 		}
 
 		let romFolder = rom.match(new RegExp(rpcs3RomPathRegex))?.[1];
+		
 		// Resolved id is multi, the first one is the actual title id of the installed game
 		let titleIds = (await this.rpcs3Resolver.resolve(appId))?.toString().split(separator);
 		let titleId = titleIds?.[0];
 		
 		// Retrieve from cache first, since trophies data does not change
-		let trophies: Record<string, RPCS3GameTrophiesStats> = {}; // Trophies for each id
+		let trophies: Record<string, PlayStationTrophiesStats> = {}; // Trophies for each id
 		let fromGameFolder: Record<string, boolean> = {}; // True if retrieved from game folder (0 achieved)
 		let notCached: string[] = []; // List of not previously cached trophy ids
 		for(let trophyId of trophyIds){
@@ -408,22 +408,22 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 				trophies[trophyId] = cloneDeep(this.gameTrophies[appId][trophyId]);
 			else {
 				// Try retrieving the trophies from the user directory first
-				let result = await this.rpcs3_get_all_trophies_user(this.userPath, trophyId) ?? null;
-				trophies[trophyId] = JSON.parse(result ?? '{}') as RPCS3GameTrophies;
+				let result = await call<[string, string], string>("rpcs3_get_all_trophies_user", this.userPath, trophyId) ?? null;
+				trophies[trophyId] = JSON.parse(result ?? '{}') as PlayStationTrophies;
 
 				// If we found nothing we search the game folder
 				if(!trophies[trophyId].trophies?.length){
 					if(romFolder)
-						result = await this.rpcs3_get_all_trophies_game(romFolder + "/TROPDIR/" + trophyId + "/TROPHY.TRP", this.language) ?? null;
+						result = await this.rpcs3_get_all_trophies_game(romFolder + "/TROPDIR/" + trophyId + "/TROPHY.TRP", ps3Languages[this.language]) ?? null;
 					else{
 						if(titleId)
-							result = await this.rpcs3_get_all_trophies_game(this.resolvers[0].hddPath + "game/" + titleId + "/TROPDIR/" + trophyId + "/TROPHY.TRP", this.language) ?? null;
+							result = await this.rpcs3_get_all_trophies_game(this.resolvers[0].hddPath + "/game/" + titleId + "/TROPDIR/" + trophyId + "/TROPHY.TRP", ps3Languages[this.language]) ?? null;
 						else
 							result = '';
 					}
 
 					if(result){
-						trophies[trophyId] = JSON.parse(result ?? '{}') as RPCS3GameTrophies;
+						trophies[trophyId] = JSON.parse(result ?? '{}') as PlayStationTrophies;
 						fromGameFolder[trophyId] = true;
 					}
 				}
@@ -440,70 +440,35 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 			if(!this.gameTrophies[appId])
 				this.gameTrophies[appId] = {};
 
-			if(this._psnTokens){
-				// Refresh the token if needed
-				if(this._psnTokensExpiration && new Date() >= this._psnTokensExpiration){
-					try{
-						const psnTokens = await (await fetchNoCors('https://ca.account.sony.com/api/authz/v3/oauth', {
-							method: 'POST',
-							headers: psnHeaders,
-							body: new URLSearchParams({
-								refresh_token: this._psnTokens.refreshToken,
-								grant_type: "refresh_token",
-								token_format: "jwt",
-								scope: "psn:mobile.v2.core psn:clientapp"
-							}).toString()
-						})).json();
-						this._psnTokens = {
-							accessToken: psnTokens.access_token,
-							expiresIn: psnTokens.expires_in,
-							idToken: psnTokens.id_token,
-							refreshToken: psnTokens.refresh_token,
-							refreshTokenExpiresIn: psnTokens.refresh_token_expires_in,
-							scope: psnTokens.scope,
-							tokenType: psnTokens.token_type
-						};
-						this._psnTokensExpiration = new Date();
-						this._psnTokensExpiration.setSeconds(this._psnTokensExpiration.getSeconds() + this._psnTokens.expiresIn - 10);
-					}
-					catch(e){
-						toasterToast(t("apiKeyError"), this);
-
-						this.logger.debug(`${appId} PSN token refresh error`, e);
-						this._psnTokens = undefined;
-						this._psnTokensExpiration = undefined;
-					}
-				}
-
-				if(this._psnTokens){
-					// Try PSN accounts with most PS3 games/trophies in order (https://psnprofiles.com/leaderboard/ps3),
-					// since PSN API requires an account to see trophies rarity but the we have no official user here...
-					const psnAccounts = [
-						'69542030923328854',
-						'8477639012129454573',
-						'7390413838940571081'
-					];
-					for(let trophyId of notCached){
-						for(let accountId of psnAccounts){
-							try{
-								// npServiceName=trophy: PS3 trophies
-								let rarity: Awaited<ReturnType<typeof getUserTrophiesEarnedForTitle>> = await (await fetchNoCorsLegacyTimeout(
-									`https://m.np.playstation.com/api/trophy/v1/users/${accountId}/npCommunicationIds/${trophyId}/trophyGroups/all/trophies?npServiceName=trophy`,
-									'GET',
-									{
-										headers: {
-											Authorization: `Bearer ${this._psnTokens.accessToken}`,
-											"Content-Type": "application/json",
-										}
-									})).json();
-								if(rarity.trophies.length){
-									trophies[trophyId].rarity = rarity.trophies;
-									this.logger.debug(`${appId} rarity: `, trophies[trophyId].rarity);
-									break;
-								}
+			let psnAccessToken = await this.getPsnAccessToken();
+			if(psnAccessToken){
+				// Try PSN accounts with most PS3 games/trophies in order (https://psnprofiles.com/leaderboard/ps3),
+				// since PSN API requires an account to see trophies rarity but the we have no official user here...
+				const psnAccounts = [
+					'69542030923328854',
+					'8477639012129454573',
+					'7390413838940571081'
+				];
+				for(let trophyId of notCached){
+					for(let accountId of psnAccounts){
+						try{
+							// npServiceName=trophy: PS3, PS4, PS Vita trophies
+							let rarity: Awaited<ReturnType<typeof getUserTrophiesEarnedForTitle>> = await (await fetchNoCorsLegacyTimeout(
+								`https://m.np.playstation.com/api/trophy/v1/users/${accountId}/npCommunicationIds/${trophyId}/trophyGroups/all/trophies?npServiceName=trophy`,
+								'GET',
+								{
+									headers: {
+										Authorization: `Bearer ${psnAccessToken}`,
+										"Content-Type": "application/json",
+									}
+								})).json();
+							if(rarity.trophies.length){
+								trophies[trophyId].rarity = rarity.trophies;
+								this.logger.debug(`${appId} rarity: `, trophies[trophyId].rarity);
+								break;
 							}
-							catch{ }
 						}
+						catch{ }
 					}
 				}
 			}
@@ -513,7 +478,7 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 				// If we have trophies we'll need to match them with local ones, but we need english titles
 				if(rawgAchievements?.length){
 					let trophiesNames: Record<string, Record<string, string>> = {}; // trophyId: { English name: trophy id ("001", "002") }
-					if(this.language === langMap['en']){
+					if(this.language === 'en' || this.language === 'gb'){
 						for(let trophyId of notCached){
 							trophiesNames[trophyId] = {};
 
@@ -526,10 +491,10 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 						for(let trophyId of notCached){
 							let result: string;
 							if(romFolder)
-								result = await call<[string, string], string>("rpcs3_get_all_trophies_game", romFolder + "/TROPDIR/" + trophyId + "/TROPHY.TRP", langMap['en']!) ?? null;
+								result = await this.rpcs3_get_all_trophies_game(romFolder + "/TROPDIR/" + trophyId + "/TROPHY.TRP", ps3Languages['en']) ?? null;
 							else{
 								if(titleId)
-									result = await call<[string, string], string>("rpcs3_get_all_trophies_game", this.resolvers[0].hddPath + "game/" + titleId + "/TROPDIR/" + trophyId + "/TROPHY.TRP", langMap['en']!) ?? null;
+									result = await this.rpcs3_get_all_trophies_game(this.resolvers[0].hddPath + "/game/" + titleId + "/TROPDIR/" + trophyId + "/TROPHY.TRP", ps3Languages['en']) ?? null;
 								else
 									result = '';
 							}
@@ -537,7 +502,7 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 							if(result){
 								trophiesNames[trophyId] = {};
 
-								let englishTrophies = JSON.parse(result ?? '{}') as RPCS3GameTrophies;
+								let englishTrophies = JSON.parse(result ?? '{}') as PlayStationTrophies;
 								for(let trophy of englishTrophies.trophies){
 									trophiesNames[trophyId][trophy.name] = trophy.id;
 								}
@@ -573,7 +538,6 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 			}
 
 			// Retrieve the list of DLCs for the game
-			// DEV: maybe retrieve one for each trophyId?
 			let dlcs = notCached.reduce((acc, t) => acc + (trophies[t].groups?.length ?? 0), 0);
 			let titleIdProducts: Record<string, SerialStationStoreProducts['items']> = {};
 			if(dlcs && titleIds?.length){
@@ -610,6 +574,8 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 				if(trophies[trophyId].groups?.length){
 					for(let group of trophies[trophyId].groups){
 						let name = ((group.name ?? '') + (group.detail ?? '')).toLowerCase(); // Lowercase for efficiency
+						if(!name)
+							continue;
 
 						// Retrieve the closest DLCs by name
 						try{
@@ -659,7 +625,7 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 						if(romFolder)
 							trophy.icon = await this.rpcs3_get_trophy_icon_game(romFolder + "/TROPDIR/" + trophyId + "/TROPHY.TRP", trophy.id) ?? '';
 						else if(titleId)
-							trophy.icon = await this.rpcs3_get_trophy_icon_game(this.resolvers[0].hddPath + "game/" + titleId + "/TROPDIR/" + trophyId + "/TROPHY.TRP", trophy.id) ?? '';
+							trophy.icon = await this.rpcs3_get_trophy_icon_game(this.resolvers[0].hddPath + "/game/" + titleId + "/TROPDIR/" + trophyId + "/TROPHY.TRP", trophy.id) ?? '';
 					}
 				}
 			}
@@ -669,7 +635,7 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 		for(let trophyId of trophyIds){
 			if(!fromGameFolder[trophyId] && trophies[trophyId]){
 				let result = await call<[string, string], string>("rpcs3_get_all_trophies_status", this.userPath, trophyId) ?? null;
-				trophies[trophyId].progress = JSON.parse(result ?? '{}') as Record<string, RPCS3TrophyStatus>;
+				trophies[trophyId].progress = JSON.parse(result ?? '{}') as Record<string, PlaystationTrophyStatus>;
 				this.logger.debug(`${appId} (${trophyId}) progress: `, trophies.progress);
 			}
 			else
@@ -691,13 +657,9 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 		// (Base game, DLCs, generic DLCs) x N
 		let multipleSets = (trophyIds.length > 1 && this.trophySets);
 		let multipleGroups = Object.values(trophies).some(t => t.groups?.length ||
-			t.trophies.some(tt => tt.gid != null || (!tt.gid && tt.pid !== '000' && tt.id !== '000'))) && this.trophyGroups;
-		let genericDlcIndex = -1;
+			t.trophies.some(tt => tt.gid != null)) && this.trophyGroups;
 		let i = 0;
 		let baseGame = -1;
-		let dlcs = -1;
-		let dlcsAchievements: AchievementsData['groups'][number]['achievements'][] =
-			this.trophyCategories ? [[], [], [], [], []] : [[]];
 		for(let trophyId of trophyIds){
 			let isBaseSet = trophyId === trophyIds[0];
 
@@ -713,17 +675,8 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 					baseGame = i;
 			}
 			// DLCs
-			if(multipleGroups){
-				if(trophies[trophyId].groups)
-					groups.push(...trophies[trophyId].groups);
-				if(multipleSets || trophyId === trophyIds[trophyIds.length-1]){
-					groups.push({
-						id: '-1', // Generic DLCs
-						name: t("otherDlcsAchievementSet")
-					});
-					dlcs = i + groups.length - 1;
-				}
-			}
+			if(multipleGroups && trophies[trophyId].groups)
+				groups.push(...trophies[trophyId].groups);
 
 			let trophySetName = (trophies[trophyId].game?.name ?? trophyId);
 
@@ -741,51 +694,37 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 				// Add DLCs
 				let dlcIndex: number | undefined;
 				if(!isBaseGroup){
-					if(group.id === '-1'){
-						if(genericDlcIndex === -1){
-							result.dlcs ??= [];
-							result.dlcs.push({
-								name: groupNameOrId,
-								owned: true, // Generic DLCs are always "owned", since we don't know which DLC(s) we are referring to...
-								image: getAppHeader(appId)
-							});
-							genericDlcIndex = result.dlcs.length-1;
+					let dlc = {
+						name: groupNameOrId
+					} as NonNullable<AchievementsData['dlcs']>[number];
+
+					result.dlcs ??= [];
+					result.dlcs.push(dlc);
+					dlcIndex = result.dlcs.length-1;
+					
+					// Check if the DLC is owned, if we have no content ids we cannot verify so we consider it owned
+					let isOwned = !this.dlcOwnership || !group.content_ids?.length || ownedDlcOverrides.includes(dlcIndex);
+					if(!isOwned){
+						for(let content_id of group.content_ids!){
+							isOwned = await call<[string, string], boolean>("rpcs3_check_rap_file", this.userPath, content_id);
+							if(isOwned)
+								break;
 						}
-						dlcIndex = genericDlcIndex;
 					}
-					else{
-						let dlc = {
-							name: groupNameOrId
-						} as NonNullable<AchievementsData['dlcs']>[number];
+					dlc.owned = isOwned;
 
-						result.dlcs ??= [];
-						result.dlcs.push(dlc);
-						dlcIndex = result.dlcs.length-1;
-						
-						// Check if the DLC is owned, if we have no content ids we cannot verify so we consider it owned
-						let isOwned = !this.dlcOwnership || !group.content_ids?.length || ownedDlcOverrides.includes(dlcIndex);
-						if(!isOwned){
-							for(let content_id of group.content_ids!){
-								isOwned = await call<[string, string], boolean>("rpcs3_check_rap_file", this.userPath, content_id);
-								if(isOwned)
-									break;
-							}
-						}
-						dlc.owned = isOwned;
+					if(!fromGameFolder[trophyId])
+						dlc.image = await call<[string, string, string], string>("rpcs3_get_group_icon_user", this.userPath, trophyId, group.id) ?? '';
 
-						if(!fromGameFolder[trophyId])
-							dlc.image = await call<[string, string, string], string>("rpcs3_get_group_icon_user", this.userPath, trophyId, group.id) ?? '';
-
-						if(!dlc.image){
-							if(romFolder)
-								dlc.image = await this.rpcs3_get_group_icon_game(romFolder + "/TROPDIR/" + trophyId + "/TROPHY.TRP", group.id) ?? '';
-							else if(titleId)
-								dlc.image = await this.rpcs3_get_group_icon_game(this.resolvers[0].hddPath + "game/" + titleId + "/TROPDIR/" + trophyId + "/TROPHY.TRP", group.id) ?? '';
-						}
-
-						if(!dlc.image)
-							dlc.image = getAppHeader(appId);
+					if(!dlc.image){
+						if(romFolder)
+							dlc.image = await this.rpcs3_get_group_icon_game(romFolder + "/TROPDIR/" + trophyId + "/TROPHY.TRP", group.id) ?? '';
+						else if(titleId)
+							dlc.image = await this.rpcs3_get_group_icon_game(this.resolvers[0].hddPath + "/game/" + titleId + "/TROPDIR/" + trophyId + "/TROPHY.TRP", group.id) ?? '';
 					}
+
+					if(!dlc.image)
+						dlc.image = getAppHeader(appId);
 				}
 				
 				// Add groups
@@ -835,17 +774,12 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 				let groupName: string | undefined;
 				if(multipleGroups){
 					// DLC
-					// Generic DLC
 					// Global base game
 					// https://github.com/justin-delano/PlayniteAchievements/blob/8d0b23da5f3c9abf20134e2724175ddcbaadc75d/source/Providers/RPCS3/Rpcs3Scanner.cs#L2811-L2824
 					if(trophy.gid != null && trophy.gid !== '0' && trophy.gid !== '000' && trophy.gid !== 'default' && trophy.gid !== 'base'){
 						trophyGroupId = groups.findIndex(g => g.id === trophy.gid);
 						let dlc = result.groups[i + trophyGroupId]?.dlc;
 						groupName = (dlc !== undefined ? result.dlcs?.[dlc]?.name : undefined);
-					}
-					else if(trophy.pid !== '000' && trophy.id !== '000'){
-						trophyGroupId = (multipleSets ? groups.findIndex(g => g.id === '-1') : Number.NEGATIVE_INFINITY);
-						groupName = (multipleSets ? trophySetName + ' - ' : '') + t("otherDlcsAchievementSet");
 					}
 					else if(!multipleSets && baseGame !== -1)
 						trophyGroupId = -(baseGame + 1);
@@ -894,10 +828,7 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 					}
 				}
 
-				(trophyGroupId === Number.NEGATIVE_INFINITY ?
-					dlcsAchievements[groupId] :
-					result.groups[groupId].achievements)
-				.push({
+				result.groups[groupId].achievements.push({
 					bAchieved: achieved,
 					bHidden: trophy.hidden === true,
 					flAchieved: rate ? parseFloat(rate) : 0,
@@ -919,15 +850,7 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 			i += groups.length;
 		}
 
-		// Add DLCs achievements
-		if(dlcs === -1)
-			dlcs = 0;
-
-		//this.logger.debug(`${appId} DLCs`, dlcs, dlcsAchievements);
-
-		for(let i = 0; i < dlcsAchievements.length; i++){
-			result.groups[(dlcs * dlcsAchievements.length) + i].achievements.push(...dlcsAchievements[i]);
-		}
+		//this.logger.debug(`${appId} DLCs`, dlcs);
 
 		return result;
 	}
@@ -954,7 +877,7 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 
 	override icon = <SiPlaystation3/>;
 
-	override settingsComponent = () => {
+	override settingsComponent = (props?: { inherited?: boolean }) => {
 		const { loadingData } = useMetaDeckState();
 		const [userPath, setUserPath] = useState(this.userPath);
 		const [username, setUsername] = useState(this._username);
@@ -967,10 +890,6 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 
 		const [dlcOwnership, setDlcOwnership] = useState(this.dlcOwnership);
 		const [dlcOverrides, setDlcOverrides] = useState(this.dlcOverrides);
-
-
-		const currentLanguage = getCurrentLanguage();
-		const defaultLanguage = langMap[currentLanguage] ? currentLanguage : 'en';
 
 		const authUrl = "https://www.playstation.com";
 		const tokenUrl = "https://ca.account.sony.com/api/v1/ssocookie";
@@ -993,94 +912,119 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 				user = user.substring(0, user.length-1);
 			setUserPath(user);
 			this.userPath = user;
-			this.resolvers[0].hddPath = user ? user.split('/dev_hdd0/home/', 1)[0] + '/dev_hdd0/' : '';
+			this.resolvers[0].hddPath = user ? user.split('/dev_hdd0/home/', 1)[0] + '/dev_hdd0' : '';
 
 			if(user && user.length >= 'rpcs3/dev_hdd0/home/00000001'.length)
 				void check();
 		};
 
+		const languageTitle = (language: keyof typeof ps3Languages) => {
+			// getDefaultLanguage can return undefined if no language was loaded
+			if(!language)
+				return '';
+
+			let finalLanguage: Language;
+			if(language === 'br')
+				finalLanguage = "ptBr";
+			else if(language === 'zh')
+				finalLanguage = 'zhCn';
+			else if(language === 'ch')
+				finalLanguage = 'zhTw';
+			else if(language === 'gb')
+				finalLanguage = 'en';
+			else
+				finalLanguage = language;
+
+			return (isValidLanguage(finalLanguage) ? getLanguageTitle(finalLanguage) : finalLanguage) +
+				(language === 'en' || language === 'gb' ? ` (${(language === 'gb' ? 'GB' : 'US')})` : "");
+		};
+
 		return (
 			<>
-				<DialogControlsSection>
-					<DialogControlsSectionHeader>{t("settings")}</DialogControlsSectionHeader>
-					<Field
-						label={t("userPath")}
-						description={
-							<>
-								<TextField
-									value={userPath}
-									disabled={loadingData.loading}
-									onChange={(event) => setUserAndHddPath(event.target.value)}/>
-								{
-									(!!username) && <Field
-										label={t("detectedUser")}
-										description={username}/>
-								}
-								<Markdown>{markdown}</Markdown>
-							</>
-						}>
-						<DialogButton
-							disabled={loadingData.loading}
-							onClick={async () => {
-								let result = await openFilePicker(FileSelectionType.FOLDER, userPath && userPath != '/home/deck/Emulation/storage/rpcs3/dev_hdd0/home/00000001' ? userPath : '/home', true, true, undefined, undefined, true, true);
-								setUserAndHddPath(result.path ?? '');
-							}}>
-							{t("browse")}
-						</DialogButton>
-					</Field>
-					<Field
-						label={t("language")}
-						childrenContainerWidth={'fixed'}>
-						<Dropdown
-							rgOptions={getAutoLanguageOptions(getLanguageTitle(defaultLanguage))
-								.concat(Object.entries(langMap)
-									.map(([lang, id]) => ({ data: id, label: getLanguageTitle(lang as Language) }))
-									.sort((a, b) => a.label.localeCompare(b.label)))}
-							selectedOption={language}
-							disabled={loadingData.loading}
-							onChange={(newVal) => {
-								setLanguage(newVal.data);
-								this.language = newVal.data;
-							}} />
-					</Field>
-				</DialogControlsSection>
+				{
+					!props?.inherited && <DialogControlsSection>
+						<DialogControlsSectionHeader>{t("settings")}</DialogControlsSectionHeader>
+						<Field
+							label={t("userPath")}
+							description={
+								<>
+									<TextField
+										value={userPath}
+										disabled={loadingData.loading}
+										onChange={(event) => setUserAndHddPath(event.target.value)}/>
+									{
+										(!!username) && <Field
+											label={t("detectedUser")}
+											description={username}/>
+									}
+									<Markdown>{markdown}</Markdown>
+								</>
+							}>
+							<DialogButton
+								disabled={loadingData.loading}
+								onClick={async () => {
+									let result = await openFilePicker(FileSelectionType.FOLDER, userPath && userPath != '/home/deck/Emulation/storage/rpcs3/dev_hdd0/home/00000001' ? userPath : '/home', true, true, undefined, undefined, true, true);
+									setUserAndHddPath(result.path ?? '');
+								}}>
+								{t("browse")}
+							</DialogButton>
+						</Field>
+						<Field
+							label={t("language")}
+							childrenContainerWidth={'fixed'}>
+							<Dropdown
+								rgOptions={getAutoLanguageOptions(languageTitle(this.getDefaultLanguage()))
+									.concat(Object.entries(ps3Languages)
+										.map(([lang, id]) => ({ data: id, label: languageTitle(lang as any) }))
+										.sort((a, b) => a.label.localeCompare(b.label)))}
+								selectedOption={language}
+								disabled={loadingData.loading}
+								onChange={(newVal) => {
+									setLanguage(newVal.data);
+									this.language = newVal.data;
+								}} />
+						</Field>
+					</DialogControlsSection>
+				}
 
-				<DialogControlsSection>
-					<DialogControlsSectionHeader>{(this.module.hasAchievementSetsSupport ? t("settingsAchievementsSets") : t("settingsAchievementsPrefixes"))}</DialogControlsSectionHeader>
-					<Field
-						label={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesCatSets") : t("rpcs3TrophiesCatPrefixes"))}
-						description={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesCatSetsDesc") : t("rpcs3TrophiesCatPrefixesDesc"))}>
-						<Toggle
-							value={trophyCategories}
-							disabled={loadingData.loading}
-							onChange={(checked) => {
-								setTrophyCategories(checked);
-								this.trophyCategories = checked;
-							}}/>
-					</Field>
-					<Field
-						label={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesSetSets") : t("rpcs3TrophiesSetPrefixes"))}
-						description={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesSetSetsDesc") : t("rpcs3TrophiesSetPrefixesDesc"))}>
-						<Toggle
-							value={trophySets}
-							disabled={loadingData.loading}
-							onChange={(checked) => {
-								setTrophySets(checked);
-								this.trophySets = checked;
-							}}/>
-					</Field>
-					<Field
-						label={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesGroupSets") : t("rpcs3TrophiesGroupPrefixes"))}
-						description={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesGroupSetsDesc") : t("rpcs3TrophiesGroupPrefixesDesc"))}>
-						<Toggle
-							value={trophyGroups}
-							disabled={loadingData.loading}
-							onChange={(checked) => {
-								setTrophyGroups(checked);
-								this.trophyGroups = checked;
-							}}/>
-					</Field>
-				</DialogControlsSection>
+				{
+					!props?.inherited && <DialogControlsSection>
+						<DialogControlsSectionHeader>{(this.module.hasAchievementSetsSupport ? t("settingsAchievementsSets") : t("settingsAchievementsPrefixes"))}</DialogControlsSectionHeader>
+						<Field
+							label={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesCatSets") : t("rpcs3TrophiesCatPrefixes"))}
+							description={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesCatSetsDesc") : t("rpcs3TrophiesCatPrefixesDesc"))}>
+							<Toggle
+								value={trophyCategories}
+								disabled={loadingData.loading}
+								onChange={(checked) => {
+									setTrophyCategories(checked);
+									this.trophyCategories = checked;
+								}}/>
+						</Field>
+						<Field
+							label={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesSetSets") : t("rpcs3TrophiesSetPrefixes"))}
+							description={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesSetSetsDesc") : t("rpcs3TrophiesSetPrefixesDesc"))}>
+							<Toggle
+								value={trophySets}
+								disabled={loadingData.loading}
+								onChange={(checked) => {
+									setTrophySets(checked);
+									this.trophySets = checked;
+								}}/>
+						</Field>
+						<Field
+							label={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesGroupSets") : t("rpcs3TrophiesGroupPrefixes"))}
+							description={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesGroupSetsDesc") : t("rpcs3TrophiesGroupPrefixesDesc"))}>
+							<Toggle
+								value={trophyGroups}
+								disabled={loadingData.loading}
+								onChange={(checked) => {
+									setTrophyGroups(checked);
+									this.trophyGroups = checked;
+								}}/>
+						</Field>
+					</DialogControlsSection>
+				}
 
 				<DialogControlsSection>
 					<DialogControlsSectionHeader>{t("rpcs3Psn")}</DialogControlsSectionHeader>
@@ -1113,7 +1057,7 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 				</DialogControlsSection>
 
 				{
-					this.module.hasAchievementSetsSupport && <DialogControlsSection>
+					!props?.inherited && this.module.hasAchievementSetsSupport && <DialogControlsSection>
 						<DialogControlsSectionHeader>{t("settingsAchievementsDlcs")}</DialogControlsSectionHeader>
 						<Field
 							label={t("rpcs3DlcOwnership")}
@@ -1174,5 +1118,46 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 				}
 			</>
 		)
+	}
+
+	public async getPsnAccessToken(){
+		if(!this._psnTokens)
+			return undefined;
+
+		// Refresh the token if needed
+		if(this._psnTokensExpiration && new Date() >= this._psnTokensExpiration){
+			try{
+				const psnTokens = await (await fetchNoCors('https://ca.account.sony.com/api/authz/v3/oauth', {
+					method: 'POST',
+					headers: psnHeaders,
+					body: new URLSearchParams({
+						refresh_token: this._psnTokens.refreshToken,
+						grant_type: "refresh_token",
+						token_format: "jwt",
+						scope: "psn:mobile.v2.core psn:clientapp"
+					}).toString()
+				})).json();
+				this._psnTokens = {
+					accessToken: psnTokens.access_token,
+					expiresIn: psnTokens.expires_in,
+					idToken: psnTokens.id_token,
+					refreshToken: psnTokens.refresh_token,
+					refreshTokenExpiresIn: psnTokens.refresh_token_expires_in,
+					scope: psnTokens.scope,
+					tokenType: psnTokens.token_type
+				};
+				this._psnTokensExpiration = new Date();
+				this._psnTokensExpiration.setSeconds(this._psnTokensExpiration.getSeconds() + this._psnTokens.expiresIn - 10);
+			}
+			catch(e){
+				toasterToast(t("apiKeyError"), this);
+
+				this.logger.debug('PSN token refresh error', e);
+				this._psnTokens = undefined;
+				this._psnTokensExpiration = undefined;
+			}
+		}
+
+		return this._psnTokens?.accessToken;
 	}
 }

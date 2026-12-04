@@ -1,4 +1,4 @@
-import { call } from "@decky/api";
+import { call, callable } from "@decky/api";
 import type { ID } from "../../../Interfaces";
 import { getLaunchCommand, isRPCS3Game, romRegex } from "../../../shortcuts";
 import { getAppDetails, toasterToast } from "../../../util";
@@ -21,10 +21,12 @@ export interface MultiIdRPCS3NPWRResolverCache extends ResolverCache{
 export class MultiIdRPCS3NPWRResolver extends MultiIdResolver<"rpcs3_npwr">{
 	identifier = "rpcs3_npwr" as const;
 
+	rpcs3_get_trophy_dir_paths = callable<[string], string[]>("rpcs3_get_trophy_dir_paths");
+
 	get hddPath(): string{
 		return this.config.hdd_path;
 	}
-
+	
 	set hddPath(data: string){
 		this.config.hdd_path = data;
 		void this.saveConfig();
@@ -82,13 +84,13 @@ export class MultiIdRPCS3NPWRResolver extends MultiIdResolver<"rpcs3_npwr">{
 		let titleId = rom.match(new RegExp(rpcs3IdRegex))?.[1] ?? null;
 		let ids: string[];
 		if(titleId)
-			ids = await call<[string], string[]>("rpcs3_get_trophy_dir_paths", this.hddPath + "game/" + titleId) ?? null;
+			ids = await this.rpcs3_get_trophy_dir_paths(this.hddPath + "/game/" + titleId) ?? [];
 		else{
 			let romFolder = rom.match(new RegExp(rpcs3RomPathRegex))?.[1];
 			if(!romFolder)
 				return undefined;
 
-			ids = await call<[string], string[]>("rpcs3_get_trophy_dir_paths", romFolder) ?? null;
+			ids = await this.rpcs3_get_trophy_dir_paths(romFolder) ?? [];
 		}
 
 		npwrIds = ids.length ? ids.join(separator) : null;

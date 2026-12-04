@@ -231,7 +231,7 @@ export const IdOverrideDlcComponent = ({
 		{loaded ? <Fragment>
 			{
 				Object.values(entries)
-					.sort((a, b) => a.appDisplayName.localeCompare(b.appDisplayName))
+					.sort((a, b) => a.appDisplayName?.localeCompare(b.appDisplayName) ?? 0)
 					.map((entry) =>
 
 					<Field

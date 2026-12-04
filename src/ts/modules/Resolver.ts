@@ -19,6 +19,8 @@ import type { Provider } from "./Provider";
 import { merge } from "lodash-es";
 import { Settings } from "../settings";
 import type { XeniaMarketplaceResolverCache, XeniaMarketplaceResolverConfig } from "./resolvers/XeniaMarketplaceResolver";
+import type { MultiIdShadPS4ResolverCache, MultiIdShadPS4ResolverConfig } from "./resolvers/MultiId/MultiIdShadPS4Resolver";
+import type { MultiIdShadPS4NPWRResolverCache, MultiIdShadPS4NPWRResolverConfig } from "./resolvers/MultiId/MultiIdShadPS4NPWRResolver";
 
 export interface ResolverConfig{
 	
@@ -34,6 +36,8 @@ export interface ResolverConfigs{
 	pcsx2: MultiIdPCSX2ResolverConfig;
 	rpcs3: MultiIdRPCS3ResolverConfig;
 	rpcs3_npwr: MultiIdRPCS3NPWRResolverConfig;
+	shadps4: MultiIdShadPS4ResolverConfig;
+	shadps4_npwr: MultiIdShadPS4NPWRResolverConfig;
 
 	xenia: XeniaResolverConfig;
 	xenia_marketplace: XeniaMarketplaceResolverConfig;
@@ -54,14 +58,16 @@ export interface ResolverCaches{
 	pcsx2: MultiIdPCSX2ResolverCache;
 	rpcs3: MultiIdRPCS3ResolverCache;
 	rpcs3_npwr: MultiIdRPCS3NPWRResolverCache;
+	shadps4: MultiIdShadPS4ResolverCache;
+	shadps4_npwr: MultiIdShadPS4NPWRResolverCache;
 
-	xenia: XeniaResolverCache;
+	xenia: XeniaResolverCache; // Shares cache
 	xenia_marketplace: XeniaMarketplaceResolverCache;
 
 	dolphin: MultiIdDolphinResolverCache;
 	cemu: MultiIdCemuResolverCache;
 	ryujinx_titleid: RyujinxTitleIdResolverCache;
-	ryujinx_serial: RyujinxSerialResolverCache;
+	ryujinx_serial: RyujinxSerialResolverCache; // Shares cache
 
 	gog_nsl: GOGMetadataProviderNSLResolverCache;
 	gog_junk: GOGMetadataProviderJunkStoreResolverCache;

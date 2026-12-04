@@ -43,6 +43,19 @@ export class LizardByteGameDBMetadataProvider extends FuzzySearchMetadataProvide
 		this._missingBucketsCache.clear();
 	}
 
+	private async fetchBucket(bucket: string): Promise<[string, { name: string; }][]>{
+		if(this._missingBucketsCache.has(bucket))
+			return [];
+
+		let response = await fetchNoCorsLegacyTimeout(`https://app.lizardbyte.dev/GameDB/buckets/${bucket}.json`);
+		if(response.ok)
+			return Object.entries(await response.json());
+		else{
+			this._missingBucketsCache.add(bucket);
+			return [];
+		}
+	}
+
 	protected async search(title: string): Promise<MetadataData[]>{
 		if(!title?.length)
 			return [];
@@ -69,28 +82,14 @@ export class LizardByteGameDBMetadataProvider extends FuzzySearchMetadataProvide
 		else
 			bucket = "@";
 
-		let response: Response;
-
-		if(!this._missingBucketsCache.has(bucket)){
-			let response = await fetchNoCorsLegacyTimeout(`https://app.lizardbyte.dev/GameDB/buckets/${bucket}.json`);
-			if(response.ok)
-				result.push(...Object.entries(await response.json()) as any);
-			else
-				this._missingBucketsCache.add(bucket);
-		}
+		result.push(...await this.fetchBucket(bucket));
 
 		// Try searching the localized buckets too
 		let strippedTitle = removeWhitespacesAndPuctuation(title).substring(0, 2).toLowerCase();
 		if(strippedTitle.length === 2){
 			const knownLocalizedBuckets = [ 'eu', 'ja-jp', 'ko-kr' ];
 			for(let locBucket of knownLocalizedBuckets){
-				if(!this._missingBucketsCache.has(`${locBucket}/${strippedTitle}`)){
-					response = await fetchNoCorsLegacyTimeout(`https://app.lizardbyte.dev/GameDB/buckets/localized/${locBucket}/${strippedTitle}.json`);
-					if(response.ok)
-						result.push(...Object.entries(await response.json()) as any);
-					else
-						this._missingBucketsCache.add(`${locBucket}/${strippedTitle}`);
-				}
+				result.push(...await this.fetchBucket(`localized/${locBucket}/${strippedTitle}`));
 			}
 		}
 

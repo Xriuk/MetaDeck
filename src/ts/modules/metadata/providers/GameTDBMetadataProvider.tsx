@@ -117,7 +117,7 @@ export class GameTDBMetadataProvider extends MetadataProvider<"gametdb">{
 		}
 
 		// FAQ lang list
-		let body = removeAfterAndIncluding(removeBeforeAndIncluding(removeBeforeAndIncluding(await response.text(), '<strong>Naming scheme for languages (locale lang):</strong><br />'), '.'), '<br />');
+		let body = removeAfterAndIncluding(removeBeforeAndIncluding(removeBeforeAndIncluding(await response.text(), '<strong>Naming scheme for languages (locale lang):</strong>'), '.'), '<br />');
 		this.languages = body.split(',').map(l => l.trim());
 
 		this.logger.debug("Languages", this.languages);

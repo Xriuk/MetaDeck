@@ -23,6 +23,8 @@ import { RyujinxSerialResolver } from "./modules/resolvers/RyujinxSerialResolver
 import { RyujinxTitleIdResolver } from "./modules/resolvers/RyujinxTitleIdResolver";
 import { XeniaResolver } from "./modules/resolvers/XeniaResolver";
 import { XeniaMarketplaceResolver } from "./modules/resolvers/XeniaMarketplaceResolver";
+import { MultiIdShadPS4Resolver } from "./modules/resolvers/MultiId/MultiIdShadPS4Resolver";
+import { MultiIdShadPS4NPWRResolver } from "./modules/resolvers/MultiId/MultiIdShadPS4NPWRResolver";
 
 interface GlobalLoadingData
 {
@@ -88,6 +90,8 @@ export interface Resolvers extends Record<ResolverIdentifier, Resolver<any>>{
 	readonly pcsx2: MultiIdPCSX2Resolver;
 	readonly rpcs3: MultiIdRPCS3Resolver;
 	readonly rpcs3_npwr: MultiIdRPCS3NPWRResolver;
+	readonly shadps4: MultiIdShadPS4Resolver;
+	readonly shadps4_npwr: MultiIdShadPS4NPWRResolver;
 
 	readonly xenia: XeniaResolver;
 
@@ -327,6 +331,8 @@ export class MetaDeckState implements AsyncMountable
 			pcsx2: new MultiIdPCSX2Resolver(this),
 			rpcs3: new MultiIdRPCS3Resolver(this),
 			rpcs3_npwr: new MultiIdRPCS3NPWRResolver(this),
+			shadps4: new MultiIdShadPS4Resolver(this),
+			shadps4_npwr: new MultiIdShadPS4NPWRResolver(this),
 
 			xenia: new XeniaResolver(this),
 			xenia_marketplace: new XeniaMarketplaceResolver(this),

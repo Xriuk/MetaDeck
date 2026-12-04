@@ -3,7 +3,7 @@ import Logger from "../../../logger";
 import { t, getCurrentLanguage, getAutoLanguageOptions, getLanguageTitle, isValidLanguage, type Language } from "../../../useTranslations";
 import type { ProviderCache, ProviderConfig } from "../../Provider";
 import { MetadataProvider } from "../MetadataProvider";
-import { getAppDetails, toasterToast } from "../../../util";
+import { getAppDetails, replaceHtmlNewLines, stripHtml, toasterToast } from "../../../util";
 import { MetadataData, StoreCategory } from "../../../Interfaces";
 import { useMetaDeckState } from "../../../MetaDeckState";
 import { useState } from "react";
@@ -40,7 +40,7 @@ export type SerialStationStoreProducts = {
 	items: SerialStationItem[];
 };
 
-export interface SerialStationMetadataProviderConfig extends ProviderConfig<'rpcs3'>{ // DEV: add PS4
+export interface SerialStationMetadataProviderConfig extends ProviderConfig<'rpcs3' | 'shadps4'>{
 	// COUNTRY.language: en-US, it-IT, only some available
 	language: string | null; // null will try to guess or fallback to english
 }
@@ -207,10 +207,12 @@ export class SerialStationMetadataProvider extends MetadataProvider<'serialstati
 		let language = this.language;
 		let item = products.find(i => i.localization?.locale === language && predicate(i.localization));
 
-		// If we haven't found anything we try retrieving default
-		let def = this.getDefaultLanguage();
-		if(language !== def)
-			item ??= products.find(i => i.localization?.locale === def && predicate(i.localization));
+		// If we haven't found anything we try retrieving english
+		if(!item){
+			item = products.find(i => i.localization?.locale=== "en-US" && predicate(i.localization))
+				?? products.find(i => i.localization?.locale === "en-GB" && predicate(i.localization))
+				?? products.find(i => i.localization?.locale.startsWith("en-") && predicate(i.localization));
+		}
 		
 		return item?.localization!;
 	}
@@ -336,9 +338,10 @@ export class SerialStationMetadataProvider extends MetadataProvider<'serialstati
 					?? appStore.GetAppOverviewByAppID(appId)?.display_name
 					?? '',
 
-				description: (description?.descriptions!.find(d => d.type === 'LONG')!.desc
-					?? description?.descriptions!.find(d => d.type === 'SHORT')!.desc) || t("noDescription"),
-				snippet: description?.descriptions!.find(d => d.type === 'SHORT')!.desc ?? undefined,
+				description: stripHtml(replaceHtmlNewLines((description?.descriptions?.find(d => d.type === 'LONG')?.desc
+					?? description?.descriptions?.find(d => d.type === 'SHORT')?.desc)))
+					|| t("noDescription"),
+				snippet: stripHtml(replaceHtmlNewLines(description?.descriptions?.find(d => d.type === 'SHORT')?.desc)) ?? undefined,
 				matches_user_language: description?.locale === language || reducedDescription?.locale === language,
 
 				release_date: release ? Math.floor(Date.parse(release) / 1000) : undefined,
@@ -434,6 +437,13 @@ export class SerialStationMetadataProvider extends MetadataProvider<'serialstati
 	// Async generator for performance
 	public async * getProducts(appId: number, language: boolean): AsyncGenerator<[string, SerialStationItem[]]>{
 		let titleIds = (await this.resolve(appId))?.toString().split(separator) ?? [];
+		if(!titleIds.length)
+			return [];
+
+		const details = await getAppDetails(appId);
+		if (!details)
+			return [];
+		let isPs4 = isShadPS4Game(getLaunchCommand(details));
 
 		// DEV: optimize retrieval by sorting titleIds according to language (eg: if we have Japanese we try first japan/asia titleIds)
 
@@ -442,8 +452,9 @@ export class SerialStationMetadataProvider extends MetadataProvider<'serialstati
 		} : undefined;
 
 		for(let titleId of titleIds){
-			// Skip non-digital title ids, since they won't have GAME entries in the store...
-			if(!titleId.startsWith("NP"))
+			// Skip non-digital PS3 title ids, since they won't have GAME entries in the store...
+			// PS4 shares the same title_ids for physical and digital games, so no checks here
+			if(!isPs4 && !titleId.startsWith("NP"))
 				continue;
 
 			while(true){

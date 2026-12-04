@@ -10,6 +10,7 @@ import { version } from "@decky/pkg";
 import type { EntryData } from "./Interfaces";
 import type { SteamAppAchievement } from "./SteamTypes";
 import { sleep } from "@decky/ui";
+import { ps3Languages } from "./modules/achievements/providers/RPCS3AchievementsProvider";
 
 export type ConfigData = {
 	version: string; // Plugin version
@@ -67,6 +68,9 @@ export class Settings
 						language: null,
 						resolvers: {
 							rpcs3: {
+								enabled: true
+							},
+							shadps4: {
 								enabled: true
 							}
 						}
@@ -257,6 +261,23 @@ export class Settings
 							}
 						}
 					},
+					shadps4: {
+						enabled: true,
+						user_path: '/home/deck/.local/share/shadPS4/home/1000',
+						language: null,
+						trophy_categories: true,
+						trophy_sets: true,
+						trophy_groups: true,
+						dlc_ownership: true,
+						dlcs_path: '/home/deck/Emulation/storage/shadps4/dlc',
+						dlc_overrides: {},
+						excluded_apps: [],
+						resolvers: {
+							shadps4_npwr: {
+								enabled: true
+							}
+						}
+					},
 					xenia: {
 						enabled: true,
 						user_path: null, // Will try auto-detecting if single profile
@@ -308,7 +329,11 @@ export class Settings
 			pcsx2: {},
 			rpcs3: {},
 			rpcs3_npwr: {
-				hdd_path: '/home/deck/Emulation/storage/rpcs3/dev_hdd0/'
+				hdd_path: '/home/deck/Emulation/storage/rpcs3/dev_hdd0'
+			},
+			shadps4: {},
+			shadps4_npwr: {
+				roms_path: '/home/deck/Emulation/roms/ps4'
 			},
 			xenia: {},
 			xenia_marketplace: {},
@@ -362,6 +387,9 @@ export class Settings
 					rpcs3: {
 						game_trophies: {}
 					},
+					shadps4: {
+						game_trophies: {}
+					},
 					xenia: {
 						game_achievements: {}
 					},
@@ -388,14 +416,22 @@ export class Settings
 				title_ids: {},
 				ryujinx_prod_keys: undefined
 			},
+			pcsx2: {
+				title_ids: {}
+			},
 			rpcs3: {
 				title_ids: {}
 			},
 			rpcs3_npwr: {
 				npwr_ids: {}
 			},
-			pcsx2: {
+			// Not used, uses shadps4_npwr below instead
+			shadps4: {
 				title_ids: {}
+			},
+			shadps4_npwr: {
+				title_ids: {},
+				npwr_ids: {}
 			},
 			// Not used, uses xenia_marketplace below instead
 			xenia: {
@@ -542,6 +578,16 @@ export class Settings
 					this.logger.debug("Migrating Xenia achievements provider achievement types/TA flags");
 
 					savedData.modules.achievements.providers.xenia.ta_flags = false;
+				}
+
+				// If we are lower than 4.2.0 we migrate RPCS3 language to language instead of number
+				if(savedData.modules?.achievements?.providers?.rpcs3?.language &&
+					savedData.version.localeCompare("4.2.0", undefined, { numeric: true }) < 0){
+					
+					this.logger.debug("Migrating RPCS3 achievements provider language");
+
+					savedData.modules.achievements.providers.rpcs3.language = (ps3Languages[savedData.modules.achievements.providers.rpcs3.language] as any)
+						?? 'en';
 				}
 			}
 			savedData.version = version;

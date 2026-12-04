@@ -143,6 +143,10 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 		return this.cache.game_info;
 	}
 
+	override get enabled(): boolean {
+		return false;	
+	}
+
 	private async raRequest(url: string): Promise<Response>{
 		let retry = 0;
 		let sleep_ms = 2000;
@@ -247,13 +251,12 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 				if(!newGame)
 					break;
 
-				parents[game.ID] = newGame;
-				newGame = game;
+				parents[newGame.ID] = newGame;
+				game = newGame;
 			}
-
 			const parentGame = game;
 
-			// Retrieve all subsets if needed
+			// Retrieve all subsets if needed (except parents)
 			let subsets: Record<ID, typeof game> = {};
 			if(this.subsets){
 				for(let gameId of Object.keys(parents)){
@@ -261,7 +264,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 						continue;
 
 					for(let subsetId of this.parentSubsets[gameId]){
-						if(subsets[subsetId])
+						if(subsets[subsetId] || parents[subsetId])
 							continue;
 
 						game = await this.getGameInfoAndProgressInternal(subsetId);
@@ -433,9 +436,6 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 
 		const authUrl = "https://retroachievements.org/controlpanel.php";
 
-		// Needed for inheritSettings
-		const provider = this;
-
 		return (
 			<>
 				<DialogControlsSection>
@@ -450,7 +450,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 								disabled={loadingData.loading}
 								onChange={(event) => {
 									setUsername(event.target.value);
-									provider.username = event.target.value;
+									this.username = event.target.value;
 								}}/>
 						} />
 					<Field
@@ -461,7 +461,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 								disabled={loadingData.loading}
 								onChange={(event) => {
 									setApiKey(event.target.value);
-									provider.apiKey = event.target.value;
+									this.apiKey = event.target.value;
 								}}/>
 						} />
 					<Field description={
@@ -481,7 +481,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 								value={subsets}
 								onChange={(checked) => {
 									setSubsets(checked);
-									provider.subsets = checked;
+									this.subsets = checked;
 								}}/>
 						</Field>
 					}
@@ -498,7 +498,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 								disabled={loadingData.loading}
 								onChange={(checked) => {
 									setPoints(checked);
-									provider.points = checked;
+									this.points = checked;
 								}}/>
 						</Field>
 					</DialogControlsSection>
@@ -506,31 +506,31 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 
 				{
 					!props?.inherited && <DialogControlsSection>
-						<DialogControlsSectionHeader>{(provider.module.hasAchievementSetsSupport ? t("settingsAchievementsSets") : t("settingsAchievementsPrefixes"))}</DialogControlsSectionHeader>
+						<DialogControlsSectionHeader>{(this.module.hasAchievementSetsSupport ? t("settingsAchievementsSets") : t("settingsAchievementsPrefixes"))}</DialogControlsSectionHeader>
 						<Field
-							label={(provider.module.hasAchievementSetsSupport ? t("raAchievementTypesSets") : t("raAchievementTypesPrefix"))}
-							description={(provider.module.hasAchievementSetsSupport ? t("raAchievementTypesSetsDesc") : t("raAchievementTypesPrefixDesc"))}>
+							label={(this.module.hasAchievementSetsSupport ? t("raAchievementTypesSets") : t("raAchievementTypesPrefix"))}
+							description={(this.module.hasAchievementSetsSupport ? t("raAchievementTypesSetsDesc") : t("raAchievementTypesPrefixDesc"))}>
 							<Toggle
 								value={achievementTypes}
 								disabled={loadingData.loading}
 								onChange={(checked) => {
 									setAchievementTypes(checked);
-									provider.achievementTypes = checked;
+									this.achievementTypes = checked;
 								}}/>
 						</Field>
 						<Field
-							label={(provider.module.hasAchievementSetsSupport ? t("raParentSetSets") : t("raParentSetPrefixes"))}
-							description={(provider.module.hasAchievementSetsSupport ? t("raParentSetSetsDesc") : t("raParentSetPrefixesDesc"))}>
+							label={(this.module.hasAchievementSetsSupport ? t("raParentSetSets") : t("raParentSetPrefixes"))}
+							description={(this.module.hasAchievementSetsSupport ? t("raParentSetSetsDesc") : t("raParentSetPrefixesDesc"))}>
 							<Toggle
 								value={parentSets}
 								disabled={loadingData.loading}
 								onChange={(checked) => {
 									setParentSets(checked);
-									provider.parentSets = checked;
+									this.parentSets = checked;
 								}}/>
 						</Field>
 						{
-							provider.module.hasAchievementSetsSupport ? 
+							this.module.hasAchievementSetsSupport ? 
 								<Field
 									label={t("raSubsetSetSets")}
 									description={!subsets ?
@@ -549,7 +549,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 										disabled={loadingData.loading}
 										onChange={(newVal) => {
 											setSubsetsSets(newVal.data);
-											provider.subsetsSets = newVal.data;
+											this.subsetsSets = newVal.data;
 										}} />
 								</Field> :
 								<Field
@@ -564,7 +564,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 										disabled={loadingData.loading || !subsets}
 										onChange={(checked) => {
 											setSubsetsSets(checked);
-											provider.subsetsSets = checked;
+											this.subsetsSets = checked;
 										}}/>
 								</Field>
 						}

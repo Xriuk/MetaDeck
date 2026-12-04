@@ -262,9 +262,6 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 			return isValidLanguage(finalLanguage) ? getLanguageTitle(finalLanguage) : finalLanguage;
 		};
 
-		// Needed for inheritSettings
-		const provider = this;
-
 		return (
 			<DialogControlsSection>
 				{
@@ -274,15 +271,15 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 					label={t("language")}
 					childrenContainerWidth={'fixed'}>
 					<Dropdown
-						rgOptions={getAutoLanguageOptions(languageTitle(provider.getDefaultLanguage()))
-							.concat(provider.languages
+						rgOptions={getAutoLanguageOptions(languageTitle(this.getDefaultLanguage()))
+							.concat(this.languages
 								.map(l => ({ data: l, label: languageTitle(l) }))
 								.sort((a, b) => a.label.localeCompare(b.label)))}
 						selectedOption={language}
 						disabled={loadingData.loading}
 						onChange={(newVal) => {
 							setLanguage(newVal.data);
-							provider.language = newVal.data;
+							this.language = newVal.data;
 						}} />
 				</Field>
 			</DialogControlsSection>

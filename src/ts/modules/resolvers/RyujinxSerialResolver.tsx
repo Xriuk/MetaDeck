@@ -11,7 +11,7 @@ export interface RyujinxSerialResolverConfig extends RyujinxTitleIdResolverConfi
 }
 
 export interface RyujinxSerialResolverCache extends RyujinxTitleIdResolverCache{
-	
+	// Shares cache
 }
 
 // Returns serial (eg: AAAAA)
