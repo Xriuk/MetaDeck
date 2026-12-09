@@ -8,9 +8,10 @@ import { FaXbox } from "react-icons/fa";
 import { toasterToast } from "../../../util";
 
 type XeniaCompatData = {
-	title: string;
-	state: "Playable" | "Gameplay" | "Loads" | "Unplayable";
 	id: string;
+	title: string;
+	updated: string; // ISO datetime
+	state: "Playable" | "Gameplay" | "Loads" | "Unplayable";
 };
 
 export interface XeniaCompatdataProviderConfig extends ProviderConfig<'xenia'>{
@@ -31,7 +32,7 @@ export class XeniaCompatdataProvider extends CompatdataProvider<any>{
 
 	override async mount(): Promise<void>{
 		// Retrieve compat page source
-		let response = await fetchNoCors("https://github.com/xenia-canary/game-compatibility/releases/download/game-compatibility/compatibility_data.json");
+		let response = await fetchNoCors("https://github.com/xenia-canary/game-compatibility/releases/latest/download/compatibility_data.json");
 		if(!response.ok){
 			toasterToast(t("initError"), this);
 
@@ -52,6 +53,8 @@ export class XeniaCompatdataProvider extends CompatdataProvider<any>{
 		let result: CompatdataData = {
 			title: this.compatData[titleId].title,
 			id: titleId,
+
+			date: this.compatData[titleId].updated,
 
 			deck_compat_category:
 				this.compatData[titleId].state === "Playable" ? SteamDeckCompatCategory.VERIFIED :

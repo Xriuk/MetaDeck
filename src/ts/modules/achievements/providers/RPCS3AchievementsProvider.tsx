@@ -111,6 +111,7 @@ export interface RPCS3AchievementsProviderConfig extends ProviderConfig<'rpcs3_n
 
 	trophy_categories: boolean;
 	trophy_sets: boolean; // Multiple trophy sets
+	trophy_sets_single_platinum: boolean; // Show a single platinum group instead of one for each trophy set
 	trophy_groups: boolean; // Multiple groups inside one trophy set (Main (000) + ...)
 
 	dlc_ownership: boolean; // If true will check if the DLCs in trophy groups are owned/installed
@@ -214,6 +215,19 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 	set trophySets(data: boolean){
 		let current = this.trophySets;
 		this.config.trophy_sets = data;
+		void this.saveConfig();
+
+		if(current != data)
+			void this.clearModuleCache();
+	}
+
+	get trophySetsSinglePlatinum(): boolean{
+		return this.config.trophy_sets_single_platinum;
+	}
+
+	set trophySetsSinglePlatinum(data: boolean){
+		let current = this.trophySetsSinglePlatinum;
+		this.config.trophy_sets_single_platinum = data;
 		void this.saveConfig();
 
 		if(current != data)
@@ -656,6 +670,7 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 
 		// (Base game, DLCs, generic DLCs) x N
 		let multipleSets = (trophyIds.length > 1 && this.trophySets);
+		let hasSinglePlatinumSet = this.trophyCategories && multipleSets && this.trophySetsSinglePlatinum;
 		let multipleGroups = Object.values(trophies).some(t => t.groups?.length ||
 			t.trophies.some(tt => tt.gid != null)) && this.trophyGroups;
 		let i = 0;
@@ -739,6 +754,15 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 					if(!multipleSets && multipleGroups && isBaseGroup)
 						groupName = t("defaultAchievementSet");
 					let baseName = (multipleSets || multipleGroups ? `${groupName} - ` : '');
+					let platinum: (typeof result.groups)[number] = {
+						name: ((!this.trophySetsSinglePlatinum || !isBaseGroup) ? baseName : '') + t("rpcs3TrophiesSetPlatinum"),
+						dlc: dlcIndex,
+						achievements: []
+					};
+
+					// We bring the single platinum to the top for multiple trophy sets
+					if(hasSinglePlatinumSet)
+						result.groups.push(platinum);
 					result.groups.push(
 						{
 							name: baseName + t("rpcs3TrophiesSetBronze"),
@@ -754,13 +778,10 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 							name: baseName + t("rpcs3TrophiesSetGold"),
 							dlc: dlcIndex,
 							achievements: []
-						},
-						{
-							name: baseName + t("rpcs3TrophiesSetPlatinum"),
-							dlc: dlcIndex,
-							achievements: []
 						}
 					);
+					if(!hasSinglePlatinumSet)
+						result.groups.push(platinum);
 				}
 			}
 
@@ -768,11 +789,12 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 			for(let trophy of trophies[trophyId].trophies){
 				// Check in which group the trophy would fall in,
 				// >= 0 the offset is local (multipleSets and multipleGroups),
-				// < 0 the offset is absolute (negated) - 1 (multipleGroups),
-				// Number.NEGATIVE_INFINITY is dlcs (added at the end)
+				// < 0 the offset is absolute (negated) - 1 (multipleGroups)
 				let trophyGroupId = 0;
 				let groupName: string | undefined;
-				if(multipleGroups){
+				if(this.trophySetsSinglePlatinum && trophy.type === 'P' && baseGame !== -1)
+					trophyGroupId = -(baseGame + 1);
+				else if(multipleGroups){
 					// DLC
 					// Global base game
 					// https://github.com/justin-delano/PlayniteAchievements/blob/8d0b23da5f3c9abf20134e2724175ddcbaadc75d/source/Providers/RPCS3/Rpcs3Scanner.cs#L2811-L2824
@@ -785,15 +807,10 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 						trophyGroupId = -(baseGame + 1);
 				}
 
-				let groupId: number;
-				if(trophyGroupId === Number.NEGATIVE_INFINITY)
-					groupId = 0;
-				else{
-					groupId = (trophyGroupId >= 0 ?
-							(multipleSets || multipleGroups ? i : 0) + trophyGroupId :
-							(-trophyGroupId - 1)) *
-						(this.trophyCategories ? 5 : 1);
-				}
+				let groupId = (trophyGroupId >= 0 ?
+						(multipleSets || multipleGroups ? i : 0) + trophyGroupId :
+						(-trophyGroupId - 1)) *
+					(this.trophyCategories ? 5 : 1);
 
 				//this.logger.debug(`${appId} trophy group`, trophy.id, trophy.gid, trophyGroupId, groupId);
 				
@@ -804,6 +821,9 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 
 				let trophyCategory: string | undefined = undefined;
 				if(this.trophyCategories){
+					if(hasSinglePlatinumSet)
+						groupId += 1;
+
 					switch(trophy.type){
 					case 'B':
 						groupId += 1;
@@ -821,7 +841,8 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 							trophyCategory = "🟨";
 						break;
 					case 'P':
-						groupId += 4;
+						if(!hasSinglePlatinumSet)
+							groupId += 4;
 						if(!this.module.hasAchievementSetsSupport)
 							trophyCategory = "💎";
 						break;
@@ -837,7 +858,8 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 							trophies[trophyId].progress[trophy.id].unlock_time_utc! :
 							0,
 					strDescription: [
-						(!this.module.hasAchievementSetsSupport ? groupName : undefined),
+						(!this.module.hasAchievementSetsSupport ? groupName :
+							(multipleSets && this.trophySetsSinglePlatinum && trophy.type === 'P' && baseGame !== -1 ? trophySetName : undefined)),
 						trophyCategory,
 						trophy.detail
 					].filter(d => d).join(' - '),
@@ -886,6 +908,7 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 
 		const [trophyCategories, setTrophyCategories] = useState(this.trophyCategories);
 		const [trophySets, setTrophySets] = useState(this.trophySets);
+		const [trophySetsSinglePlatinum, setTrophySetsSinglePlatinum] = useState(this.trophySetsSinglePlatinum);
 		const [trophyGroups, setTrophyGroups] = useState(this.trophyGroups);
 
 		const [dlcOwnership, setDlcOwnership] = useState(this.dlcOwnership);
@@ -1012,6 +1035,19 @@ export class RPCS3AchievementsProvider extends AchievementsProvider<'rpcs3'>{
 									this.trophySets = checked;
 								}}/>
 						</Field>
+						{
+							this.module.hasAchievementSetsSupport && <Field
+								label={t("rpcs3TrophiesSetSinglePlatinum")}
+								description={t("rpcs3TrophiesSetSinglePlatinumDesc")}>
+								<Toggle
+									value={trophySetsSinglePlatinum}
+									disabled={(loadingData.loading || !trophyCategories || !trophySets)}
+									onChange={(checked) => {
+										setTrophySetsSinglePlatinum(checked);
+										this.trophySetsSinglePlatinum = checked;
+									}}/>
+							</Field>
+						}
 						<Field
 							label={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesGroupSets") : t("rpcs3TrophiesGroupPrefixes"))}
 							description={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesGroupSetsDesc") : t("rpcs3TrophiesGroupPrefixesDesc"))}>

@@ -134,8 +134,9 @@ export class LizardByteGameDBMetadataProvider extends FuzzySearchMetadataProvide
 
 		let gameR: Game = JSON.parse(await response.text());
 
-		if(gameR.release_dates?.length)
-			game.release_date = Math.floor(new Date(Math.min(...gameR.release_dates.map(d => (d as ReleaseDate).date!)) * 1000).getTime() / 1000);
+		let dates = gameR.release_dates?.map(d => (d as ReleaseDate).date!).filter(d => !!d);
+		if(dates?.length)
+			game.release_date = new Date(Math.min(...dates) * 1000).toISOString();
 
 		// If we have a steam id we query that first to get more accurate results
 		if(gameR.external_games?.some(g => typeof g !== 'number' && (g as any).external_game_source?.id === 1) && this.steamProvider.enabled){

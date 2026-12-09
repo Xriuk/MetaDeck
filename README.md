@@ -1,7 +1,14 @@
 Decky Loader Steam Deck, Steam Machine and Steam Frame Plugin for viewing metadata, achievements (also supports achievement sets!) and compatibility for Non-Steam games inside your game's app page just like with Steam games.
 
 
+## How to install
+
+- Download [latest MetaDeck.zip available in Releases](https://github.com/Xriuk/MetaDeck/releases/latest) and install it via Developer settings on Decky.
+- Also available via [DeckyHub](https://deckyhub.com/plugins/metadeck.html#how-to-install).
+
+
 ## Screenshots
+
 #### Metadata and compatibility
 <img width="3840" height="2160" alt="metadata" src="https://github.com/user-attachments/assets/5aa3c39e-a689-4335-831a-ed23ba43fc68" />
 
@@ -10,7 +17,6 @@ PCSX2 (Verified = Playable or Perfect via official compatibility list) with comp
 <img width="3840" height="2160" alt="compatdata" src="https://github.com/user-attachments/assets/ab208e18-02bb-4836-bf01-6579f0ef3077" />
 DuckStation (Playable = EmuDeck user feedback) with compatibility test results and user notes
 <img width="3840" height="2160" alt="20261116132839_1" src="https://github.com/user-attachments/assets/b7eb157c-1235-44aa-8374-e082bd660fc9" />
-
 
 #### Achievements, achievement sets and DLCs
 PCSX2 (RetroAchievements with subsets)

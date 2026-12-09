@@ -7,7 +7,7 @@ import type { ProviderConfig, ProviderCache } from "../../Provider";
 import { MetadataProvider } from "../MetadataProvider";
 import { separator } from "../../resolvers/MultiId/MultiIdResolver";
 import { getLaunchCommand, getShortcutCategories, isCemuGame, isDolphinGame, isGameCubeId6, isRPCS3Game, isRyujinxGame } from "../../../shortcuts";
-import { getAppDetails, toasterToast } from "../../../util";
+import { getAppDetails, toasterToast, waybackMachineGetLatestUrl } from "../../../util";
 import { callable, fetchNoCors } from "@decky/api";
 import { MetadataData, StoreCategory } from "../../../Interfaces";
 import { FaG } from "react-icons/fa6";
@@ -19,7 +19,6 @@ const switchUrl = "https://www.gametdb.com/switchtdb.zip";
 const ps3Url = "https://www.gametdb.com/ps3tdb.zip";
 
 // GameTDB is extremely unreliable so we try the website and fallback to wayback machine
-const waybackMachineLatest = "https://web.archive.org/web/20260922134245/";
 export async function fetchTDBNoCors(url: string){
 	try{
 		let response = await fetchNoCors(url);
@@ -29,7 +28,7 @@ export async function fetchTDBNoCors(url: string){
 	}
 	catch(e: any){
 		if((e.toString() as string).toLowerCase().includes("gateway"))
-			return await fetchNoCors(waybackMachineLatest + url);
+			return await fetchNoCors(await waybackMachineGetLatestUrl(url));
 
 		throw e;
 	}
@@ -137,7 +136,7 @@ export class GameTDBMetadataProvider extends MetadataProvider<"gametdb">{
 				this.logger.error(e1);
 				
 				try{
-					await this.gametdb_get_db(waybackMachineLatest + url);
+					await this.gametdb_get_db(await waybackMachineGetLatestUrl(url));
 				}
 				catch(e2){
 					errors.push(e2);
@@ -254,7 +253,7 @@ export class GameTDBMetadataProvider extends MetadataProvider<"gametdb">{
 			description: localized?.synopsis || t("noDescription"),
 			matches_user_language: localized && locales.find(l => l[1] === localized)?.[0] === this.language,
 
-			release_date: release ? Math.floor(Date.parse(release) / 1000) : undefined,
+			release_date: release ? new Date(release).toISOString() : undefined,
 			developers: entries
 				.find(e => e.developer)?.developer
 				?.split(',')

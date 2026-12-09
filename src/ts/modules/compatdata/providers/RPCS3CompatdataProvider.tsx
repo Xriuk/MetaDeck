@@ -64,7 +64,7 @@ export class RPCS3CompatdataProvider extends CompatdataProvider<"rpcs3">{
 			results?: Record<string, {
 				title: string;
 				status: "Playable" | "Ingame" | "Intro" | "Loadable" | "Nothing";
-				id?: string;
+				date?: string;
 			}>;
 		} = await response.json();
 		if(!data.results?.[titleId])
@@ -75,6 +75,8 @@ export class RPCS3CompatdataProvider extends CompatdataProvider<"rpcs3">{
 		let result: CompatdataData = {
 			title: data.results[titleId].title,
 			id: titleId,
+
+			date: data.results[titleId]?.date ? new Date(data.results[titleId].date).toISOString() : undefined,
 
 			deck_compat_category:
 				data.results[titleId].status === "Playable" ? SteamDeckCompatCategory.VERIFIED :

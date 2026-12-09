@@ -143,10 +143,6 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 		return this.cache.game_info;
 	}
 
-	override get enabled(): boolean {
-		return false;	
-	}
-
 	private async raRequest(url: string): Promise<Response>{
 		let retry = 0;
 		let sleep_ms = 2000;

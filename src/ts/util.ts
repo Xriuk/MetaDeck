@@ -261,3 +261,7 @@ export async function copyToClipboard(text: string): Promise<void> {
         document.body.removeChild(textarea);
     }
 }
+
+export function waybackMachineGetLatestUrl(url: string): Promise<string>{
+	return Promise.resolve(`https://web.archive.org/web/${new Date().toISOString().split('.')[0].replace(/[^0-9]/g, '')}id_/${url}`);
+}

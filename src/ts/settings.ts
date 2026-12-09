@@ -159,6 +159,7 @@ export class Settings
 				verified: true,
 				notes: true,
 				test_results: true,
+				date: true,
 				excluded_apps: [],
 				providers_overrides: {},
 				providers: {
@@ -177,6 +178,15 @@ export class Settings
 						excluded_apps: [],
 						resolvers: {
 							rpcs3: {
+								enabled: true
+							}
+						}
+					},
+					shadps4: {
+						enabled: true,
+						excluded_apps: [],
+						resolvers: {
+							shadps4: {
 								enabled: true
 							}
 						}
@@ -204,6 +214,13 @@ export class Settings
 					},
 					// Fuzzy search
 					cemu: {
+						enabled: true,
+						fuzziness: 5,
+						excluded_apps: [],
+						overrides: {},
+						resolvers: {}
+					},
+					emulationgeneralwiki: {
 						enabled: true,
 						fuzziness: 5,
 						excluded_apps: [],
@@ -251,6 +268,7 @@ export class Settings
 						trophy_categories: true,
 						psn_npsso: '',
 						trophy_sets: true,
+						trophy_sets_single_platinum: true,
 						trophy_groups: true,
 						dlc_ownership: true,
 						dlc_overrides: {},
@@ -267,6 +285,7 @@ export class Settings
 						language: null,
 						trophy_categories: true,
 						trophy_sets: true,
+						trophy_sets_single_platinum: true,
 						trophy_groups: true,
 						dlc_ownership: true,
 						dlcs_path: '/home/deck/Emulation/storage/shadps4/dlc',
@@ -372,9 +391,11 @@ export class Settings
 					emudeck: {},
 					pcsx2: {},
 					rpcs3: {},
+					shadps4: {},
 					xenia: {},
 					dolphin: {},
-					cemu: {}
+					cemu: {},
+					emulationgeneralwiki: {}
 				}
 			},
 			achievements: {
@@ -708,15 +729,27 @@ export class Settings
 					}
 				}
 
-				// If we are lower than 4.2.0 we move xenia resolver cache to xenia_marketplace
-				if(Object.keys(savedData.resolvers?.xenia?.title_ids ?? {}).length &&
-					savedData.version.localeCompare("4.2.0", undefined, { numeric: true }) < 0){
-					
-					this.logger.debug("Migrating Xenia resolver cache");
+				// If we are lower than 4.2.0 we move xenia resolver cache to xenia_marketplace,
+				// and convert dates from seconds to strings
+				if(savedData.version.localeCompare("4.2.0", undefined, { numeric: true }) < 0){
+					if(Object.keys(savedData.resolvers?.xenia?.title_ids ?? {}).length){
+						this.logger.debug("Migrating Xenia resolver cache");
 
-					savedData.resolvers.xenia_marketplace ??= {} as any;
-					savedData.resolvers.xenia_marketplace.title_ids = savedData.resolvers.xenia.title_ids;
-					savedData.resolvers.xenia.title_ids = {};
+						savedData.resolvers.xenia_marketplace ??= {} as any;
+						savedData.resolvers.xenia_marketplace.title_ids = savedData.resolvers.xenia.title_ids;
+						savedData.resolvers.xenia.title_ids = {};
+					}
+
+					if(Object.values(savedData.modules.metadata.data).some(d => d?.release_date || d?.install_date)){
+						this.logger.debug("Migrating Metadata dates cache");
+
+						for(let entry of Object.values(savedData.modules.metadata.data)){
+							if(entry?.release_date)
+								entry.release_date = new Date((entry.release_date as unknown as number) * 1000).toISOString();
+							if(entry?.install_date)
+								entry.install_date = new Date((entry.install_date as unknown as number) * 1000).toISOString();
+						}
+					}
 				}
 			}
 			savedData.version = version;

@@ -344,7 +344,7 @@ export class SerialStationMetadataProvider extends MetadataProvider<'serialstati
 				snippet: stripHtml(replaceHtmlNewLines(description?.descriptions?.find(d => d.type === 'SHORT')?.desc)) ?? undefined,
 				matches_user_language: description?.locale === language || reducedDescription?.locale === language,
 
-				release_date: release ? Math.floor(Date.parse(release) / 1000) : undefined,
+				release_date: release ? new Date(release).toISOString() : undefined,
 				developers: undefined, // No info...
 				publishers: publisher ? [{name: publisher, url: ''}] : undefined,
 				store_categories: cats

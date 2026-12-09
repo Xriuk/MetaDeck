@@ -29,6 +29,7 @@ export class EmuDeckCompatdataProvider extends FuzzySearchCompatdataProvider<"em
 	private verifiedDB: Record<string, VerifiedDBResults> = {};
 
 	override async mount(): Promise<void>{
+		// We assume that new entries get added at the end only
 		const response = (await fetchNoCors("https://opensheet.elk.sh/1fRqvAh_wW8Ho_8i966CCSBgPJ2R_SuDFIvvKsQCv05w/Database"));
 		if (!response.ok || response.status !== 200){
 			toasterToast(t("initError"), this);
@@ -127,6 +128,11 @@ export class EmuDeckCompatdataProvider extends FuzzySearchCompatdataProvider<"em
 		}
 
 		return Object.entries(dict).map(([name, res]) => {
+			let dates = res
+				.map(r => r.Timestamp)
+				.filter(t => !!t)
+				.map(t => Date.parse(t));
+
 			let compat = Math.max(
 				SteamDeckCompatCategory.UNKNOWN,
 				...res.map(r => {
@@ -149,6 +155,8 @@ export class EmuDeckCompatdataProvider extends FuzzySearchCompatdataProvider<"em
 			let result: CompatdataData = {
 				title: name,
 				id: Math.min(...res.map(r => r.Row)),
+
+				date: dates.length ? new Date(Math.max(...dates)).toISOString() : undefined,
 
 				deck_compat_category: compat,
 				frame_compat_category: compat, // We assume the Frame to be as powerful as the Deck

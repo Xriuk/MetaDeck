@@ -14,6 +14,7 @@ type PCSX2CompatData = {
 	serial: string;
 	region: "us" | "eu" | "ja";
 	status: "Perfect" | "Playable" | "Ingame" | "Menus" | "Intros" | "Nothing";
+	last_tested_date: string;
 };
 
 export interface PCSX2CompatdataProviderConfig extends ProviderConfig<"pcsx2">{
@@ -30,7 +31,7 @@ export class PCSX2CompatdataProvider extends CompatdataProvider<"pcsx2">{
 
 	logger = new Logger(this.identifier);
 
-	private compatData: Record<string, PCSX2CompatData> = {}; // Formatted serial: compat
+	private compatData: Record<string, PCSX2CompatData> = {}; // Title id: compat
 
 	override async mount(): Promise<void>{
 		// Retrieve compat page source
@@ -120,9 +121,16 @@ export class PCSX2CompatdataProvider extends CompatdataProvider<"pcsx2">{
 
 		this.logger.debug("Compat data", appId, compatData);
 
+		let dates = compatData
+			.map(c => c.last_tested_date)
+			.filter(t => !!t)
+			.map(t => Date.parse(t));
+
 		let result: CompatdataData = {
 			title: compatData.find(c => c.title)?.title || '',
 			id: titleIds![0],
+
+			date: dates.length ? new Date(Math.max(...dates)).toISOString() : undefined,
 
 			deck_compat_category:
 				compatData.some(c => c.status === "Perfect" || c.status === "Playable") ? SteamDeckCompatCategory.VERIFIED :

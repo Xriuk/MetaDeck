@@ -59,7 +59,8 @@ export class GOGMetadataProviderJunkStoreResolver extends GOGMetadataProviderRes
 			return undefined;
 
 		data.install_size = await this.directory_size(exe);
-		data.install_date = await this.file_date(exe);
+		let installDate = await this.file_date(exe);
+		data.install_date = installDate ? new Date(installDate * 1000).toISOString() : undefined;
 	}
 
 	override icon = <FaStore/>;

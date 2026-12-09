@@ -173,23 +173,27 @@ export class SteamMetadataProvider extends FuzzySearchMetadataProvider<"steam">{
 			if(!games.response?.store_items?.length)
 				return [];
 
-			return games.response.store_items.map(i => ({
-				id: i.id,
-				title: i.name,
+			return games.response.store_items.map(i => {
+				let release = i.release?.original_release_date || i.release?.steam_release_date || undefined;
 
-				description: i.basic_info?.short_description || t("noDescription"),
-				matches_user_language: true,
+				return {
+					id: i.id,
+					title: i.name,
 
-				rating: undefined, // DEV: maybe retrieve from full page in enrich?
-				release_date: i.release?.original_release_date || i.release?.steam_release_date || undefined,
-				developers: i.basic_info?.developers?.map(d => ({ name: d.name, url: '' })),
-				publishers: i.basic_info?.publishers?.map(p => ({ name: p.name, url: '' })),
-				store_categories: (i.categories?.supported_player_categoryids ?? [])
-					.concat(i.categories?.feature_categoryids ?? [])
-					.concat(i.categories?.controller_categoryids ?? [])
-					.filter(c => StoreCategory[c])
-					.map(c => StoreCategory[StoreCategory[c] as any] as unknown as StoreCategory)
-			}));
+					description: i.basic_info?.short_description || t("noDescription"),
+					matches_user_language: true,
+
+					rating: undefined, // DEV: maybe retrieve from full page in enrich?
+					release_date: release ? new Date(release).toISOString() : undefined,
+					developers: i.basic_info?.developers?.map(d => ({ name: d.name, url: '' })),
+					publishers: i.basic_info?.publishers?.map(p => ({ name: p.name, url: '' })),
+					store_categories: (i.categories?.supported_player_categoryids ?? [])
+						.concat(i.categories?.feature_categoryids ?? [])
+						.concat(i.categories?.controller_categoryids ?? [])
+						.filter(c => StoreCategory[c])
+						.map(c => StoreCategory[StoreCategory[c] as any] as unknown as StoreCategory)
+				};
+			});
 		}
 		else if (response.status === 429)
 			return this.throttle(() => this.search(title));

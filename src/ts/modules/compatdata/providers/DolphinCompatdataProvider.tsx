@@ -130,9 +130,13 @@ export class DolphinCompatdataProvider extends FuzzySearchCompatdataProvider<"do
 
 		this.logger.debug("Compat rating", appId, rating);
 
+		let date = response.headers.get('last-modified') ? new Date(response.headers.get('last-modified')!) : undefined;
+
 		let result: CompatdataData = {
 			title: title,
 			id: id ?? title,
+
+			date: date && !isNaN(date.getTime()) ? date.toISOString() : undefined,
 
 			deck_compat_category:
 				rating >= 4 ? SteamDeckCompatCategory.VERIFIED :

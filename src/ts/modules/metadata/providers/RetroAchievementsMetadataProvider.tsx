@@ -59,7 +59,7 @@ export class RetroAchievementsMetadataProvider extends MetadataProvider<"ra">{
 
 			description: t("noDescription"),
 
-			release_date: game.Released ? Math.floor(Date.parse(game.Released) / 1000) : undefined,
+			release_date: game.Released ? new Date(game.Released).toISOString() : undefined,
 			developers: game.Developer ? [{ name: game.Developer, url: '' }] : undefined,
 			publishers: game.Publisher ? [{ name: game.Publisher, url: '' }] : undefined,
 			store_categories: cats

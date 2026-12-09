@@ -72,7 +72,7 @@ export class GOGMetadataProviderHeroicResolver extends GOGMetadataProviderResolv
 			return; // DEV: add support for other launchers
 
 		data.install_size = plaform_data.install_size;
-		data.install_date = plaform_data.install_date;
+		data.install_date = plaform_data.install_date ? new Date(plaform_data.install_date * 1000).toISOString() : undefined;
 	}
 
 	override icon = <SiHeroicgameslauncher/>;

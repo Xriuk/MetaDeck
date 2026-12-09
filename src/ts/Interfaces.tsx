@@ -23,16 +23,18 @@ export interface MetadataData extends EntryData{
 
 	developers?: Developer[];
 	publishers?: Publisher[];
-	release_date?: number;
+	release_date?: string; // ISO datetime
 
 	rating?: number;
 	install_size?: number;
-	install_date?: number;
+	install_date?: string; // ISO datetime
 
 	store_categories?: (StoreCategory | CustomStoreCategory)[];
 }
 
 export interface CompatdataData extends EntryData{
+	date?: string; // // ISO datetime: Date when laste tested/updated, if available
+
 	deck_compat_category?: SteamDeckCompatCategory;
 	machine_compat_category?: SteamDeckCompatCategory; // Will default to deck_compat_category if not provided
 	frame_compat_category?: SteamDeckCompatCategory;

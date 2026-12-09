@@ -9,7 +9,7 @@ import {
 } from "@decky/ui";
 import {Module} from "./Module";
 import {Provider} from "./Provider";
-import {Modules, useMetaDeckState} from "../MetaDeckState";
+import {useMetaDeckState} from "../MetaDeckState";
 import {t} from "../useTranslations";
 import { ExcludeAppComponent } from "./ExcludeAppComponent";
 import { IdOverrideComponent } from "./IdOverrideComponent";
@@ -19,20 +19,11 @@ export interface ModuleSettingsProps{
 }
 
 export const ModuleSettingsComponent: FC<ModuleSettingsProps> = ({module}) => {
-	const {modules, loadingData} = useMetaDeckState();
+	const {loadingData} = useMetaDeckState();
 
 	const [enabled, setEnabled] = useState(module.enabled);
 	const [overrides, setOverrides] = useState(module.providerOverrides);
 	const [excluded, setExcluded] = useState(module.excludedAppsSelf);
-
-	const disabled = module.dependencies
-		.map((key) => modules[key])
-		.some(mod => !mod.isValid);
-
-	const missing = module.dependencies
-		.map((key) => modules[key])
-		.filter((mod) => !mod.isValid)
-		.map((mod) => mod.title);
 
 	const providers = Promise.resolve(module.providers.map(p => ({
 		title: p.title,
@@ -44,23 +35,19 @@ export const ModuleSettingsComponent: FC<ModuleSettingsProps> = ({module}) => {
 			<DialogControlsSection>
 				<Field
 					label={t("settingsEnabled")}
-					description={disabled ?
-						t("settingsDependencyNotMet")
-							.replace("{setting1}", module.title)
-							.replace("{setting2}", missing.join(", ")) :
-						t("settingsEnabledDesc")}>
+					description={t("settingsEnabledDesc")}>
 					<Toggle
 						value={enabled}
-						disabled={disabled || loadingData.loading}
-						onChange={(checked) => {
+						disabled={loadingData.loading}
+						onChange={async (checked) => {
 							setEnabled(checked);
-							module.enabled = checked;
-							for (let mod of Object.values(modules))
-							{
-								mod.unmetDependency = mod.dependencies
-									.map((key: keyof Modules) => modules[key])
-									.some((mod2: Modules[keyof Modules]) => !mod2.isValid);
+							if(checked != module.enabled){
+								if(checked)
+									await module.mount();
+								else
+									await module.dismount();
 							}
+							module.enabled = checked;
 						}}/>
 				</Field>
 			</DialogControlsSection>

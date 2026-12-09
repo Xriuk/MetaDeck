@@ -20,6 +20,8 @@ import { XeniaCompatdataProvider, type XeniaCCompatdataProviderCache, type Xenia
 import { DolphinCompatdataProvider, type DolphinCompatdataProviderCache, type DolphinCompatdataProviderConfig } from "./providers/DolphinCompatdataProvider";
 import { FaCheckCircle } from "react-icons/fa";
 import { CemuCompatdataProvider, type CemuCompatdataProviderCache, type CemuCompatdataProviderConfig } from "./providers/CemuCompatdataProvider";
+import { type ShadPS4CompatdataProviderConfig, type ShadPS4CompatdataProviderCache, ShadPS4CompatdataProvider } from "./providers/ShadPS4CompatdataProvider";
+import { EmulationGeneralWikiCompatdataProvider, type EmulationGeneralWikiCompatdataProviderCache, type EmulationGeneralWikiCompatdataProviderConfig } from "./providers/EmulationGeneralWikiCompatdataProvider";
 
 //const SteamDeckIcon = IconsModule && Object.entries(IconsModule)?.find(icon => icon[0] === "SteamPal")?.[1] as FC<SVGAttributes<SVGElement>>;
 //const SteamMachineIcon = IconsModule && Object.entries(IconsModule)?.find(icon => icon[0] === "SteamMachineIcon")?.[1] as FC<SVGAttributes<SVGElement>>;
@@ -29,6 +31,7 @@ export interface CompatdataConfig extends ModuleConfig<CompatdataProviderConfigs
 	verified: boolean;
 	notes: boolean;
 	test_results: boolean;
+	date: boolean; // True to display last updated date
 }
 
 export interface CompatdataCache extends ModuleCache<CompatdataProviderCaches, CompatdataData>{
@@ -39,18 +42,22 @@ export interface CompatdataProviderConfigs{
 	emudeck: EmuDeckCompatdataProviderConfig;
 	pcsx2: PCSX2CompatdataProviderConfig;
 	rpcs3: RPCS3CompatdataProviderConfig;
+	shadps4: ShadPS4CompatdataProviderConfig;
 	xenia: XeniaCompatdataProviderConfig;
 	dolphin: DolphinCompatdataProviderConfig;
 	cemu: CemuCompatdataProviderConfig;
+	emulationgeneralwiki: EmulationGeneralWikiCompatdataProviderConfig;
 }
 
 export interface CompatdataProviderCaches{
 	emudeck: EmuDeckCompatdataProviderCache;
 	pcsx2: PCSX2CompatdataProviderCache;
 	rpcs3: RPCS3CompatdataProviderCache;
+	shadps4: ShadPS4CompatdataProviderCache;
 	xenia: XeniaCCompatdataProviderCache;
 	dolphin: DolphinCompatdataProviderCache;
 	cemu: CemuCompatdataProviderCache;
+	emulationgeneralwiki: EmulationGeneralWikiCompatdataProviderCache;
 }
 
 
@@ -63,19 +70,13 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 	providers: CompatdataProvider<any>[] = [
 		new PCSX2CompatdataProvider(this),
 		new RPCS3CompatdataProvider(this),
+		new ShadPS4CompatdataProvider(this),
 		new XeniaCompatdataProvider(this),
 		new DolphinCompatdataProvider(this),
 		new CemuCompatdataProvider(this),
+		new EmulationGeneralWikiCompatdataProvider(this),
 		new EmuDeckCompatdataProvider(this)
 	];
-
-	dependencies = [
-		"metadata" as const
-	];
-
-	override get enabled(): boolean {
-		return false;	
-	}
 
 	addMounts(mounts: Mounts): void{
 		const module = this;
@@ -205,14 +206,25 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 		void this.saveConfig();
 	}
 
-	get test_results(): boolean
+	get testResults(): boolean
 	{
 		return this.config.test_results;
 	}
 
-	set test_results(test_results: boolean)
+	set testResults(test_results: boolean)
 	{
 		this.config.test_results = test_results;
+		void this.saveConfig();
+	}
+
+	get date(): boolean
+	{
+		return this.config.date;
+	}
+
+	set date(date: boolean)
+	{
+		this.config.date = date;
 		void this.saveConfig();
 	}
 
@@ -222,7 +234,8 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 		const { loadingData } = useMetaDeckState();
 		const [verified, setVerified] = useState(this.verified);
 		const [notes, setNotes] = useState(this.notes);
-		const [testResults, setTestResults] = useState(this.test_results);
+		const [testResults, setTestResults] = useState(this.testResults);
+		const [date, setDate] = useState(this.date);
 
 		return (
 				<DialogControlsSection>
@@ -264,7 +277,22 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 							disabled={loadingData.loading || !verified}
 							onChange={(checked) => {
 								setTestResults(checked);
-								this.test_results = checked;
+								this.testResults = checked;
+							}}/>
+					</Field>
+					<Field
+						label={t("compatdataSettingsDates")}
+						description={!verified ?
+							t("settingsDependencyNotMet")
+								.replace("{setting1}", t("compatdataSettingsDates"))
+								.replace("{setting2}", t("compatdataSettingsVerified")) :
+							t("compatdataSettingsDatesDesc")}>
+						<Toggle
+							value={date}
+							disabled={loadingData.loading || !verified}
+							onChange={(checked) => {
+								setDate(checked);
+								this.date = checked;
 							}}/>
 					</Field>
 				</DialogControlsSection>
@@ -302,34 +330,23 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 			['vecSteamFrameCompatTestResults', 'frame_test_results']
 		] as const);
 
-		// Take max 5 notes
-		if(this.notes){
-			if(this.test_results){
-				results.forEach(([detRes, compatRes]) => {
-					if(compatdata?.[compatRes]?.length){
-						details[detRes] = compatdata[compatRes]!
-							.filter(r => r.test_result !== SteamTestResult.Notes)
-							.concat(compatdata[compatRes]!
-								.filter(r => r.test_result === SteamTestResult.Notes)
-								.slice(0, 5));
-					}
-				});
-			}
-			else{
-				results.forEach(([detRes, compatRes]) => {
-					if(compatdata?.[compatRes]?.length){
-						details[detRes] = compatdata[compatRes]!
-							.filter(r => r.test_result === SteamTestResult.Notes)
-							.slice(0, 5);
-					}
-				});
-			}
-		}
-		else if(this.test_results){
+		let date = this.date && compatdata.date ? new Date(compatdata.date).toISOString().split('T')[0] : undefined;
+
+		// Test results
+		// Date
+		// Max 5 notes
+		if(this.testResults || this.date || this.notes){
 			results.forEach(([detRes, compatRes]) => {
 				if(compatdata?.[compatRes]?.length){
-					details[detRes] = compatdata[compatRes]!
-						.filter(r => r.test_result !== SteamTestResult.Notes);
+					details[detRes] = (this.testResults ? compatdata[compatRes]!
+							.filter(r => r.test_result !== SteamTestResult.Notes) : [])
+						.concat(this.date && date ? [{
+							test_loc_token: t("lastUpdated").replace("{date}", date),
+							test_result: SteamTestResult.Notes
+						}] : [])
+						.concat(this.notes ? compatdata[compatRes]!
+							.filter(r => r.test_result === SteamTestResult.Notes)
+							.slice(0, 5) : []);
 				}
 			});
 		}

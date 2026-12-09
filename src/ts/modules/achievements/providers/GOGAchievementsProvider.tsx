@@ -117,10 +117,6 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 			void this.clearModuleCache();
 	}
 
-	override get enabled(): boolean {
-		return false;	
-	}
-
 	private async retrieveRefreshToken(code: string, silent = false): Promise<void>{
 		if(!code)
 			return;

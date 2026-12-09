@@ -142,7 +142,8 @@ export abstract class FuzzySearchMetadataProvider<Identifier extends "steam" | "
 			const path = launchCommand.match(romRegex)?.[0]
 			if (path){
 				data.install_size = await this.file_size(path);
-				data.install_date = await this.file_date(path);
+				let installDate = await this.file_date(path);
+				data.install_date = installDate ? new Date(installDate * 1000).toISOString() : undefined;
 			}
 		}
 	}

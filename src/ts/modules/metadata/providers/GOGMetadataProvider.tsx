@@ -169,7 +169,7 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 					if(result.game.releases.some(r => r.platform_id === "steam") && this.steamProvider.enabled){
 						let steam = await this.steamProvider.getAppMetadata(parseInt(result.game.releases.find(r => r.platform_id === "steam")?.external_id ?? '0', 10));
 						if(steam){
-							steam.release_date = Math.floor(new Date(result.game.first_release_date).getTime() / 1000);
+							steam.release_date = new Date(result.game.first_release_date).toISOString();
 							steam.store_categories = [
 								...(steam.store_categories ?? []),
 								...cats
@@ -194,7 +194,7 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 						matches_user_language: getCurrentLanguage() === "en",
 
 						rating: result.game.aggregated_rating,
-						release_date: Math.floor(new Date(result.game.first_release_date).getTime() / 1000),
+						release_date: new Date(result.game.first_release_date).toISOString(),
 						developers: result.game.developers.map((dev) => ({name: dev.name, url: ""})),
 						publishers: result.game.publishers.map((pub) => ({name: pub.name, url: ""})),
 						store_categories: cats
@@ -228,7 +228,7 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 						matches_user_language: true,
 						
 						release_date: result._embedded?.product.globalReleaseDate ?
-							Math.floor(new Date(result._embedded.product.globalReleaseDate).getTime() / 1000) :
+							new Date(result._embedded.product.globalReleaseDate).toISOString() :
 							undefined,
 						developers: result._embedded?.developers?.map((dev) => ({name: dev.name, url: ""})),
 						publishers: result._embedded?.publishers?.map((pub) => ({name: pub.name, url: ""})),

@@ -167,7 +167,7 @@ export class RAWGMetadataProvider extends FuzzySearchMetadataProvider<"rawg">{
 				description: '', // Will enrich later
 				
 				rating: i.metacritic,
-				release_date: i.released ? Math.floor(new Date(i.released).getTime() / 1000) : undefined,
+				release_date: i.released ? new Date(i.released).toISOString() : undefined,
 				store_categories: i.tags
 					?.map(t => tagsMatching[t.slug])
 					.filter(t => t)

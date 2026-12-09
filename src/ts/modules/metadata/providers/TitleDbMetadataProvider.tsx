@@ -168,7 +168,7 @@ export class TitleDbMetadataProvider extends MetadataProvider<'titledb'>{
 			snippet: game.intro ?? undefined,
 			matches_user_language: true,
 
-			release_date: strDate ? Math.floor(Date.parse(`${strDate.substring(0, 4)}-${strDate.substring(4, 6)}-${strDate.substring(6, 8)}`) / 1000) : undefined,
+			release_date: strDate ? new Date(`${strDate.substring(0, 4)}-${strDate.substring(4, 6)}-${strDate.substring(6, 8)}`).toISOString() : undefined,
 			developers: game.developer ? [{name: game.developer, url: ''}] : undefined,
 			publishers: game.publisher ? [{name: game.publisher, url: ''}] : undefined,
 			store_categories: cats,

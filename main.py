@@ -1528,7 +1528,7 @@ class Plugin:
 			return "data:image/png;base64," + encoded_string
 
 
-	gametdb = {} # url: { id: { game } }
+	gametdb = {} # filename: { id: { game } }
 
 	async def gametdb_get_db(self, url: str) -> None:
 		# Support WaybackMachine

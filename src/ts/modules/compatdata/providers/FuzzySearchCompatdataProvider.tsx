@@ -19,7 +19,7 @@ export interface FuzzySearchCompatdataProviderCache extends ProviderCache{
 }
 
 // DEV: merge somehow with FuzzySearchMetadataProvider
-export abstract class FuzzySearchCompatdataProvider<Identifier extends "dolphin" | "cemu" | "emudeck"> extends CompatdataProvider<Identifier>{
+export abstract class FuzzySearchCompatdataProvider<Identifier extends "dolphin" | "cemu" | "emulationgeneralwiki" | "emudeck"> extends CompatdataProvider<Identifier>{
 	abstract logger: Logger;
 
 	get overrides(): IDDictionary{

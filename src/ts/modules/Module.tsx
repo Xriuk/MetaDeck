@@ -1,7 +1,7 @@
 import {Provider, ProviderCache, ProviderConfig, type ProviderIdentifier} from "./Provider";
 import {MetadataCache, MetadataConfig} from "./metadata/MetadataModule";
 import {AsyncMountable, Mounts} from "../System";
-import {MetaDeckState, Modules} from "../MetaDeckState";
+import {MetaDeckState} from "../MetaDeckState";
 import {FC, type ReactNode} from "react";
 import Logger from "../logger";
 import {CompatdataCache, CompatdataConfig} from "./compatdata/CompatdataModule";
@@ -68,8 +68,6 @@ export abstract class Module<
 	get cache(){
 		return this.state.settings.cache.modules[this.identifier];
 	}
-
-	dependencies: (keyof Modules)[] = [];
 
 	private _unmetDependency: boolean = false;
 
@@ -452,6 +450,7 @@ export abstract class Module<
 		this.state.loadingData.module = this.identifier;
 		if(this.state.loadingData.currentModule){
 			this.state.loadingData.currentModule.game = t("initializing");
+			this.state.loadingData.currentModule.description = "";
 			this.state.loadingData.currentModule.total = this.providers.length;
 			this.state.loadingData.currentModule.processed = 0;
 		}
@@ -461,6 +460,10 @@ export abstract class Module<
 		{
 			if (this.enabled){
 				for (const provider of this.providers){
+					if(this.state.loadingData.currentModule){
+						this.state.loadingData.currentModule.description = provider.title + " - " + provider.identifier;
+						this.state.notifyUpdate();
+					}
 					if (provider.enabled)
 						await provider.mount();
 					if(this.state.loadingData.currentModule){

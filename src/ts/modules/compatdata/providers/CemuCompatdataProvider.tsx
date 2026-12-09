@@ -43,11 +43,8 @@ export class CemuCompatdataProvider extends FuzzySearchCompatdataProvider<"cemu"
 		const details = await getAppDetails(appId);
 		if(!details)
 			return false;
-		
-		if(!isCemuGame(getLaunchCommand(details)))
-			return false;
 
-		return await super.test(appId);
+		return isCemuGame(getLaunchCommand(details));
 	}
 
 	protected async search(title: string): Promise<CompatdataData[]>{
@@ -108,6 +105,10 @@ export class CemuCompatdataProvider extends FuzzySearchCompatdataProvider<"cemu"
 		game.title = title;
 		game.id = title; // Cemu wiki seems not to have GameIDs...
 
+		let date = response.headers.get('last-modified') ? new Date(response.headers.get('last-modified')!) : undefined;
+		if(date && !isNaN(date.getTime()))
+			game.date = date.toISOString();
+
 		game.deck_compat_category =
 			(rating === 'Perfect' || rating === 'Playable') ? SteamDeckCompatCategory.VERIFIED :
 			rating === 'Runs' ? SteamDeckCompatCategory.PLAYABLE :
@@ -134,7 +135,7 @@ export class CemuCompatdataProvider extends FuzzySearchCompatdataProvider<"cemu"
 		] as const;
 
 		// The glyphs obviously do not match
-		// Controller works by default (or do they? since the WiiU pad has also touch and webcam)
+		// Controller works by default (or does it? since the WiiU pad has also touch and webcam)
 		game.deck_test_results!.push({
 			test_loc_token: '#SteamDeckVerified_TestResult_ControllerGlyphsDoNotMatchDeckDevice',
 			test_result: SteamTestResult.Playable

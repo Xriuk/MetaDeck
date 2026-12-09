@@ -203,7 +203,7 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 				snippet: reducedDescription?.reduced_description ?? undefined,
 				matches_user_language: description?.locale === language || reducedDescription?.locale === language,
 
-				release_date: release ? Math.floor(Date.parse(release) / 1000) : undefined,
+				release_date: release ? new Date(release).toISOString() : undefined,
 				developers: product.developer_name ? [{name: product.developer_name, url: ''}] : undefined,
 				publishers: product.publisher_name ? [{name: product.publisher_name, url: ''}] : undefined,
 				store_categories: cats

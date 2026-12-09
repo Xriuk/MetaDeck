@@ -105,10 +105,6 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 		new RetroAchievementsMetadataProvider(this)
 	];
 
-	override get enabled(): boolean {
-		return false;	
-	}
-
 	override async removeCache(appId: number){
 		await super.removeCache(appId);
 		
@@ -427,7 +423,7 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 							const data = module.fetchData(this.appid);
 							module.logger.debug("data", data);
 							if (data?.release_date)
-								return data.release_date;
+								return Math.floor(Date.parse(data.release_date) / 1000);
 						}
 
 						return ret;
@@ -849,8 +845,8 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 		}
 		if (this.installSize)
 			overview.size_on_disk = data?.install_size?.toString() ?? "0";
-		if (this.installDate)
-			overview.rt_purchased_time = data?.install_date;
+		if (this.installDate && data?.install_date)
+			overview.rt_purchased_time = Math.floor(Date.parse(data.install_date) / 1000);
 
 		return Promise.resolve();
 	}
