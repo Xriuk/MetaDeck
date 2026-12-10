@@ -10,23 +10,23 @@ Decky Loader Steam Deck, Steam Machine and Steam Frame Plugin for viewing metada
 ## Screenshots
 
 #### Metadata and compatibility
-<img width="3840" height="2160" alt="metadata" src="https://github.com/user-attachments/assets/5aa3c39e-a689-4335-831a-ed23ba43fc68" />
+![Metadata and compatdata](./assets/metadata-compatdata.jpg)
 
 #### Compatibility, tests and notes
 PCSX2 (Verified = Playable or Perfect via official compatibility list) with compatibility test results (control glyphs, resolutions and minor issues for non-Perfect games)
-<img width="3840" height="2160" alt="compatdata" src="https://github.com/user-attachments/assets/ab208e18-02bb-4836-bf01-6579f0ef3077" />
+![Compatdata tests](./assets/compatdata-tests.jpg)
 DuckStation (Playable = EmuDeck user feedback) with compatibility test results and user notes
-<img width="3840" height="2160" alt="20261116132839_1" src="https://github.com/user-attachments/assets/b7eb157c-1235-44aa-8374-e082bd660fc9" />
+![Compatdata tests and notes](./assets/compatdata-tests-notes.jpg)
 
 #### Achievements, achievement sets and DLCs
 PCSX2 (RetroAchievements with subsets)
-<img width="3840" height="2160" alt="achievements1" src="https://github.com/user-attachments/assets/6a954d60-b7f3-44aa-bda2-9697c67a5302" />
+![Achievements 1](./assets/achievements1.jpg)
 DuckStation (RetroAchievements with subsets)
-<img width="3840" height="2160" alt="achievements2" src="https://github.com/user-attachments/assets/adbfeb50-38d5-422f-851a-7fc2f92dda58" />
+![Achievements 2](./assets/achievements2.jpg)
 Xenia (supports DLCs, checks which ones are installed)
-<img width="3840" height="2160" alt="achievements3" src="https://github.com/user-attachments/assets/c088caf8-3cb7-4b8f-892c-8f6813e623ae" />
+![Achievements 3](./assets/achievements3.jpg)
 RPCS3 (supports trophy categories Bronze, Silver, Gold and Platinum, also supports DLCs, checks which ones are installed)
-<img width="3840" height="2160" alt="achievements4" src="https://github.com/user-attachments/assets/2d925fb7-956e-4266-89ba-67838497c48f" />
+![Achievements 4](./assets/achievements4.jpg)
 
 
 ## Building
