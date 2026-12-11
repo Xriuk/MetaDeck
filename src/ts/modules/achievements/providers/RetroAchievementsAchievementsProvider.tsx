@@ -574,7 +574,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 	private async getGameInfoAndProgressInternal(raId: ID): Promise<GetGameInfoAndUserProgressResponse | undefined>{
 		// Cache lasts 5 mins
 		let game: (typeof this.gameInfo[ID]) | undefined = this.gameInfo[raId];
-		if(game && Math.floor(Math.abs(new Date().getTime() - game.retrieved) / (1000 * 60)) < 5)
+		if(game && Math.floor(Math.abs(Date.now() - game.retrieved) / (1000 * 60)) < 5)
 			return game;
 
 		// Clear cache
@@ -589,7 +589,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 			}).toString());
 		game = await response.json();
 		if(game){
-			game.retrieved = new Date().getTime();
+			game.retrieved = Date.now();
 			this.gameInfo[raId] = game;
 		}
 

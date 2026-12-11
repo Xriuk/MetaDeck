@@ -53,7 +53,7 @@ export class DolphinCompatdataProvider extends FuzzySearchCompatdataProvider<"do
 
 	protected async search(title: string): Promise<CompatdataData[]>{
 		// Check for maintenance
-		if(this._maintenance && (new Date().getTime() - this._maintenance.getTime()) < 1000 * 60 * 60)
+		if(this._maintenance && (Date.now() - this._maintenance.getTime()) < 1000 * 60 * 60)
 			return [];
 		else if(this._maintenance)
 			this._maintenance = undefined;

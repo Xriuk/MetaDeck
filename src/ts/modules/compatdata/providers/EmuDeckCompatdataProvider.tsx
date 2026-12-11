@@ -1,4 +1,4 @@
-import {CompatdataData, SteamDeckCompatCategory, SteamTestResult, VerifiedDBResults, YesNo} from "../../../Interfaces";
+import {CompatdataData, SteamDeckCompatCategory, SteamTestResult, YesNo} from "../../../Interfaces";
 import {distanceWithLimit, getAppDetails, toasterToast} from "../../../util";
 import {fetchNoCors} from "@decky/api";
 import {t} from "../../../useTranslations";
@@ -11,6 +11,18 @@ import { FuzzySearchCompatdataProvider, type FuzzySearchCompatdataProviderCache,
 import Logger from "../../../logger";
 import { FaGamepad } from "react-icons/fa";
 import { distance } from "fastest-levenshtein";
+
+interface VerifiedDBResults{
+	"Row": number,
+	"Timestamp": string,
+	"Console": string,
+	"Game": string,
+	"Emulator": string,
+	"Platform": string, // Steam Deck
+	"Boots": YesNo,
+	"Playable": YesNo,
+	"Notes": string
+}
 
 export interface EmuDeckCompatdataProviderConfig extends FuzzySearchCompatdataProviderConfig{
 

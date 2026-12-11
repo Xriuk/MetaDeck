@@ -184,7 +184,7 @@ export class SteamMetadataProvider extends FuzzySearchMetadataProvider<"steam">{
 					matches_user_language: true,
 
 					rating: undefined, // DEV: maybe retrieve from full page in enrich?
-					release_date: release ? new Date(release).toISOString() : undefined,
+					release_date: release ? new Date(release * 1000).toISOString() : undefined,
 					developers: i.basic_info?.developers?.map(d => ({ name: d.name, url: '' })),
 					publishers: i.basic_info?.publishers?.map(p => ({ name: p.name, url: '' })),
 					store_categories: (i.categories?.supported_player_categoryids ?? [])

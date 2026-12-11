@@ -239,36 +239,36 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 					   appDetailsStore.__proto__,
 					   "GetAssociations",
 					   (args) => {
-						   if (!module.isValid || !module.associations || module.excludedApps.includes(args[0]))
+						   	if (!module.isValid || !module.associations || module.excludedApps.includes(args[0]) ||
+								appStore.GetAppOverviewByAppID(args[0]).app_type != SteamAppTypeShortcut){
+
 							   return callOriginal;
+							}
 
-						   if (appStore.GetAppOverviewByAppID(args[0]).app_type == SteamAppTypeShortcut)
-						   {
-							   let appData = appDetailsStore.GetAppData(args[0])
-							   if (appData && !appData?.associationData)
-							   {
-								   const data = module.fetchData(args[0])
-								   const devs = data?.developers ?? [];
-								   const pubs = data?.publishers ?? [];
-								   module.logger.debug(`associations for ${args[0]}`, devs, pubs);
+							let appData = appDetailsStore.GetAppData(args[0])
+							if (appData && !appData?.associationData?.rgDevelopers.length && !appData?.associationData?.rgPublishers.length){
+								const data = module.fetchData(args[0])
+								const devs = data?.developers ?? [];
+								const pubs = data?.publishers ?? [];
+								module.logger.debug(`Associations for ${args[0]}`, devs, pubs);
 
-								   stateTransaction(() => {
-									   appData.associationData = {
-										   rgDevelopers: devs.map(value => ({
-											   strName: value.name,
-											   strURL: value.url
-										   })),
-										   rgPublishers: pubs.map(value => ({
-											   strName: value.name,
-											   strURL: value.url
-										   })),
-										   rgFranchises: []
-									   }
-									   
-									   appDetailsCache.SetCachedDataForApp(args[0], "associations", 2, appData.associationData)
-								   })
-							   }
-						   }
+								stateTransaction(() => {
+									appData.associationData = {
+										rgDevelopers: devs.map(value => ({
+											strName: value.name,
+											strURL: value.url
+										})),
+										rgPublishers: pubs.map(value => ({
+											strName: value.name,
+											strURL: value.url
+										})),
+										rgFranchises: []
+									}
+									
+									appDetailsCache.SetCachedDataForApp(args[0], "associations", 2, appData.associationData)
+								})
+							}
+
 						   return callOriginal;
 					   }
 				)
@@ -531,7 +531,7 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 
 	progressDescription(data?: MetadataData): string
 	{
-		return truncate(data?.description, {
+		return truncate(data?.snippet ?? data?.description, {
 			'length': 512,
 			'omission': "..."
 		});
@@ -881,9 +881,9 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 		}
 
 		// If we have a perfect entry (localized description both developer and publisher,
-		// a release date and at least one store category),  we can't get better
+		// a release date and at least one store category), we can't get better
 		// (and we don't want to lookup other providers)
-		if(total >= 20000 + 100 + 100 + 10 + 5)
+		if(total >= 20000 + 1000 + 1000 + 10 + 5)
 			return Number.MAX_VALUE;
 		else
 			return total;
@@ -892,7 +892,7 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 	protected override async fetchDataProviders(appId: number): Promise<[ProviderIdentifier<MetadataModule>, MetadataData] | undefined> {
 		let results: Partial<Record<ProviderIdentifier<MetadataModule>, MetadataData>> = {};
 		for (const provider of this.providers){
-			if(!provider.enabled || !await provider.test(appId))
+			if(!provider.isValid || provider.excludedAppsSelf.includes(appId) || !await provider.test(appId))
 				continue;
 			
 			const data = await provider.provide(appId);

@@ -19,7 +19,7 @@ const switchUrl = "https://www.gametdb.com/switchtdb.zip";
 const ps3Url = "https://www.gametdb.com/ps3tdb.zip";
 
 // GameTDB is extremely unreliable so we try the website and fallback to wayback machine
-export async function fetchTDBNoCors(url: string){
+export async function fetchGameTDBNoCors(url: string){
 	try{
 		let response = await fetchNoCors(url);
 		if(!response.ok && response.status >= 500)
@@ -108,7 +108,7 @@ export class GameTDBMetadataProvider extends MetadataProvider<"gametdb">{
 
 	override async mount(): Promise<void> {
 		// Retrieve available languages
-		let response = await fetchTDBNoCors("https://www.gametdb.com/Main/FAQ");
+		let response = await fetchGameTDBNoCors("https://www.gametdb.com/Main/FAQ");
 		if(!response.ok){
 			toasterToast(t("initError"), this);
 

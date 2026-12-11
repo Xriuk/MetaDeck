@@ -164,18 +164,6 @@ export enum CustomStoreCategory{
 	Flatpak = 10009
 }
 
-export interface VerifiedDBResults{
-	"Row": number,
-	"Timestamp": string,
-	"Console": string,
-	"Game": string,
-	"Emulator": string,
-	"Platform": string, // Steam Deck
-	"Boots": YesNo,
-	"Playable": YesNo,
-	"Notes": string
-}
-
 const NonSteam: IconType = (props) =>
 	<svg
 		viewBox="0 0 164 164"

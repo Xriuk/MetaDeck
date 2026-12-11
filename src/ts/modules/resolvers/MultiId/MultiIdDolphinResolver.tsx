@@ -6,7 +6,7 @@ import { call } from "@decky/api";
 import type { ID } from "../../../Interfaces";
 import { t } from "../../../useTranslations";
 import { SiDolphin } from "react-icons/si";
-import { fetchTDBNoCors } from "../../metadata/providers/GameTDBMetadataProvider";
+import { fetchGameTDBNoCors } from "../../metadata/providers/GameTDBMetadataProvider";
 
 export interface MultiIdDolphinResolverConfig extends ResolverConfig{
 	
@@ -26,7 +26,7 @@ export class MultiIdDolphinResolver extends MultiIdResolver<"dolphin">{
 	}
 
 	override async mount(): Promise<void> {
-		const response = await fetchTDBNoCors("https://www.gametdb.com/wiitdb.txt?LANG=ORIG");
+		const response = await fetchGameTDBNoCors("https://www.gametdb.com/wiitdb.txt?LANG=ORIG");
 		if(!response.ok){
 			toasterToast(t("initError"), this);
 

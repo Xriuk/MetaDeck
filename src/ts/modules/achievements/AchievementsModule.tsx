@@ -874,7 +874,7 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 
 											event.query.state.status = "success";
 											event.query.state.dataUpdateCount = (event.query.state.dataUpdateCount ?? 0) + 1;
-											event.query.state.dataUpdatedAt = new Date().getTime();
+											event.query.state.dataUpdatedAt = Date.now();
 
 											// Send an update event, in case someone else is subscribed
 											setTimeout(() => module.queryCache!.getQueryCache().notify(event));
@@ -1008,7 +1008,7 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 				}
 			}
 
-			item.state.dataUpdatedAt = new Date().getTime();
+			item.state.dataUpdatedAt = Date.now();
 		}
 
 		// Send an update event, in case someone is subscribed
