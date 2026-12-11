@@ -4,7 +4,7 @@ Decky Loader Steam Deck, Steam Machine and Steam Frame Plugin for viewing metada
 ## How to install
 
 - Download [latest MetaDeck.zip available in Releases](https://github.com/Xriuk/MetaDeck/releases/latest) and install it via Developer settings on Decky.
-- Also available via [DeckyHub](https://deckyhub.com/plugins/metadeck.html#how-to-install).
+- Also available via [DeckyHub](https://deckyhub.com/plugins/metadeck.html).
 
 
 ## Screenshots
