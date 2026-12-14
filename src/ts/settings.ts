@@ -191,6 +191,15 @@ export class Settings
 							}
 						}
 					},
+					vita3k: {
+						enabled: true,
+						excluded_apps: [],
+						resolvers: {
+							vita3k: {
+								enabled: true
+							}
+						}
+					},
 					xenia: {
 						enabled: true,
 						excluded_apps: [],
@@ -413,6 +422,7 @@ export class Settings
 					pcsx2: {},
 					rpcs3: {},
 					shadps4: {},
+					vita3k: {},
 					xenia: {},
 					dolphin: {},
 					cemu: {},

@@ -22,6 +22,7 @@ import { FaCheckCircle } from "react-icons/fa";
 import { CemuCompatdataProvider, type CemuCompatdataProviderCache, type CemuCompatdataProviderConfig } from "./providers/CemuCompatdataProvider";
 import { type ShadPS4CompatdataProviderConfig, type ShadPS4CompatdataProviderCache, ShadPS4CompatdataProvider } from "./providers/ShadPS4CompatdataProvider";
 import { EmulationGeneralWikiCompatdataProvider, type EmulationGeneralWikiCompatdataProviderCache, type EmulationGeneralWikiCompatdataProviderConfig } from "./providers/EmulationGeneralWikiCompatdataProvider";
+import { Vita3KCompatdataProvider, type Vita3KCompatdataProviderCache, type Vita3KCompatdataProviderConfig } from "./providers/Vita3KCompatdataProvider";
 
 //const SteamDeckIcon = IconsModule && Object.entries(IconsModule)?.find(icon => icon[0] === "SteamPal")?.[1] as FC<SVGAttributes<SVGElement>>;
 //const SteamMachineIcon = IconsModule && Object.entries(IconsModule)?.find(icon => icon[0] === "SteamMachineIcon")?.[1] as FC<SVGAttributes<SVGElement>>;
@@ -43,6 +44,7 @@ export interface CompatdataProviderConfigs{
 	pcsx2: PCSX2CompatdataProviderConfig;
 	rpcs3: RPCS3CompatdataProviderConfig;
 	shadps4: ShadPS4CompatdataProviderConfig;
+	vita3k: Vita3KCompatdataProviderConfig;
 	xenia: XeniaCompatdataProviderConfig;
 	dolphin: DolphinCompatdataProviderConfig;
 	cemu: CemuCompatdataProviderConfig;
@@ -54,6 +56,7 @@ export interface CompatdataProviderCaches{
 	pcsx2: PCSX2CompatdataProviderCache;
 	rpcs3: RPCS3CompatdataProviderCache;
 	shadps4: ShadPS4CompatdataProviderCache;
+	vita3k: Vita3KCompatdataProviderCache;
 	xenia: XeniaCCompatdataProviderCache;
 	dolphin: DolphinCompatdataProviderCache;
 	cemu: CemuCompatdataProviderCache;
@@ -71,6 +74,7 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 		new PCSX2CompatdataProvider(this),
 		new RPCS3CompatdataProvider(this),
 		new ShadPS4CompatdataProvider(this),
+		new Vita3KCompatdataProvider(this),
 		new XeniaCompatdataProvider(this),
 		new DolphinCompatdataProvider(this),
 		new CemuCompatdataProvider(this),

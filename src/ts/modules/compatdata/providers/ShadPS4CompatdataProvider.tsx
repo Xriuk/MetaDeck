@@ -70,7 +70,7 @@ export class ShadPS4CompatdataProvider extends CompatdataProvider<"shadps4">{
 		const compatData = titleIds
 			?.flatMap(i => Object.values(this.compatData[i] ?? {}))
 			.filter(c => c);
-		if(!compatData?.length || compatData.every(c =>c.status === "status-unknown"))
+		if(!compatData?.length || compatData.every(c => c.status === "status-unknown"))
 			return undefined;
 
 		this.logger.debug("Compat data", appId, compatData);
@@ -109,7 +109,6 @@ export class ShadPS4CompatdataProvider extends CompatdataProvider<"shadps4">{
 		const deckMachineAndOS = deckAndMachine.concat([[result.os_test_results!, "SteamOS"] as const]);
 
 		// The glyphs obviously do not match
-		// Controller works by default
 		result.deck_test_results!.push({
 			test_loc_token: '#SteamDeckVerified_TestResult_ControllerGlyphsDoNotMatchDeckDevice',
 			test_result: SteamTestResult.Playable
