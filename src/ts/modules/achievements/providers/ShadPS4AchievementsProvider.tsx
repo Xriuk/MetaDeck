@@ -375,10 +375,10 @@ export class ShadPS4AchievementsProvider extends PlayStationAchievementsProvider
 				</DialogControlsSection>
 
 				<DialogControlsSection>
-					<DialogControlsSectionHeader>{(this.module.hasAchievementSetsSupport ? t("settingsAchievementsSets") : t("settingsAchievementsPrefixes"))}</DialogControlsSectionHeader>
+					<DialogControlsSectionHeader>{t("settingsAchievementsSets")}</DialogControlsSectionHeader>
 					<Field
-						label={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesCatSets") : t("rpcs3TrophiesCatPrefixes"))}
-						description={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesCatSetsDesc") : t("rpcs3TrophiesCatPrefixesDesc"))}>
+						label={t("rpcs3TrophiesCatSets")}
+						description={t("rpcs3TrophiesCatSetsDesc")}>
 						<Toggle
 							value={trophyCategories}
 							disabled={loadingData.loading}
@@ -388,8 +388,8 @@ export class ShadPS4AchievementsProvider extends PlayStationAchievementsProvider
 							}}/>
 					</Field>
 					<Field
-						label={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesSetSets") : t("rpcs3TrophiesSetPrefixes"))}
-						description={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesSetSetsDesc") : t("rpcs3TrophiesSetPrefixesDesc"))}>
+						label={t("rpcs3TrophiesSetSets")}
+						description={t("rpcs3TrophiesSetSetsDesc")}>
 						<Toggle
 							value={trophySets}
 							disabled={loadingData.loading}
@@ -398,22 +398,20 @@ export class ShadPS4AchievementsProvider extends PlayStationAchievementsProvider
 								this.trophySets = checked;
 							}}/>
 					</Field>
-					{
-						this.module.hasAchievementSetsSupport && <Field
-							label={t("rpcs3TrophiesSetSinglePlatinum")}
-							description={t("rpcs3TrophiesSetSinglePlatinumDesc")}>
-							<Toggle
-								value={trophySetsSinglePlatinum}
-								disabled={(loadingData.loading || !trophyCategories || !trophySets)}
-								onChange={(checked) => {
-									setTrophySetsSinglePlatinum(checked);
-									this.trophySetsSinglePlatinum = checked;
-								}}/>
-						</Field>
-					}
 					<Field
-						label={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesGroupSets") : t("rpcs3TrophiesGroupPrefixes"))}
-						description={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesGroupSetsDesc") : t("rpcs3TrophiesGroupPrefixesDesc"))}>
+						label={t("rpcs3TrophiesSetSinglePlatinum")}
+						description={t("rpcs3TrophiesSetSinglePlatinumDesc")}>
+						<Toggle
+							value={trophySetsSinglePlatinum}
+							disabled={(loadingData.loading || !trophyCategories || !trophySets)}
+							onChange={(checked) => {
+								setTrophySetsSinglePlatinum(checked);
+								this.trophySetsSinglePlatinum = checked;
+							}}/>
+					</Field>
+					<Field
+						label={t("rpcs3TrophiesGroupSets")}
+						description={t("rpcs3TrophiesGroupSetsDesc")}>
 						<Toggle
 							value={trophyGroups}
 							disabled={loadingData.loading}
@@ -426,91 +424,89 @@ export class ShadPS4AchievementsProvider extends PlayStationAchievementsProvider
 
 				{inheritSettings(this.rpcs3Provider, { inherited: true })()}
 
-				{
-					this.module.hasAchievementSetsSupport && <DialogControlsSection>
-						<DialogControlsSectionHeader>{t("settingsAchievementsDlcs")}</DialogControlsSectionHeader>
-						<Field
-							label={t("rpcs3DlcOwnership")}
-							description={t("rpcs3DlcOwnershipDesc")}>
-							<Toggle
-								value={dlcOwnership}
-								disabled={loadingData.loading}
-								onChange={(checked) => {
-									setDlcOwnership(checked);
-									this.dlcOwnership = checked;
-								}}/>
-						</Field>
-						<Field
-							label={t("dlcsPath")}
-							description={
-								<>
-									<TextField
-										value={dlcsPath}
-										disabled={(!dlcOwnership || loadingData.loading)}
-										onChange={(event) => {
-											setDlcsPath(event.target.value);
-											this.dlcsPath = event.target.value; 
-										}}/>
-									<Markdown>{dlcsPathMarkdown}</Markdown>
-								</>
-							}>
-							<DialogButton
-								disabled={loadingData.loading}
-								onClick={async () => {
-									let result = await openFilePicker(FileSelectionType.FOLDER, dlcsPath && dlcsPath != '/home/deck/Emulation/storage/shadps4/dlc' ? dlcsPath : '/home', false, false, undefined, undefined, true, true);
-									let resultPath = result.path ?? '';
-									setDlcsPath(resultPath);
-									this.dlcsPath = resultPath; 
-								}}>
-								{t("browse")}
-							</DialogButton>
-						</Field>
-						{
-							dlcOwnership && <IdOverrideComponent
-								label={t("settingsDlcOverrides")}
-								description={t("settingsDlcOverridesDesc")}
-								source={this}
-								value={dlcOverrides}
-								disabled={loadingData.loading}
-								onChange={(value) => {
-									let oldValue = this.dlcOverrides;
+				<DialogControlsSection>
+					<DialogControlsSectionHeader>{t("settingsAchievementsDlcs")}</DialogControlsSectionHeader>
+					<Field
+						label={t("rpcs3DlcOwnership")}
+						description={t("rpcs3DlcOwnershipDesc")}>
+						<Toggle
+							value={dlcOwnership}
+							disabled={loadingData.loading}
+							onChange={(checked) => {
+								setDlcOwnership(checked);
+								this.dlcOwnership = checked;
+							}}/>
+					</Field>
+					<Field
+						label={t("dlcsPath")}
+						description={
+							<>
+								<TextField
+									value={dlcsPath}
+									disabled={(!dlcOwnership || loadingData.loading)}
+									onChange={(event) => {
+										setDlcsPath(event.target.value);
+										this.dlcsPath = event.target.value; 
+									}}/>
+								<Markdown>{dlcsPathMarkdown}</Markdown>
+							</>
+						}>
+						<DialogButton
+							disabled={loadingData.loading}
+							onClick={async () => {
+								let result = await openFilePicker(FileSelectionType.FOLDER, dlcsPath && dlcsPath != '/home/deck/Emulation/storage/shadps4/dlc' ? dlcsPath : '/home', false, false, undefined, undefined, true, true);
+								let resultPath = result.path ?? '';
+								setDlcsPath(resultPath);
+								this.dlcsPath = resultPath; 
+							}}>
+							{t("browse")}
+						</DialogButton>
+					</Field>
+					{
+						dlcOwnership && <IdOverrideComponent
+							label={t("settingsDlcOverrides")}
+							description={t("settingsDlcOverridesDesc")}
+							source={this}
+							value={dlcOverrides}
+							disabled={loadingData.loading}
+							onChange={(value) => {
+								let oldValue = this.dlcOverrides;
 
-									// Convert appId: dlc id to packed
-									let newValue: IDDictionary = {};
-									for(let appId in value){
-										if(appStore.GetAppOverviewByAppID(+appId)?.app_type == SteamAppTypeShortcut)
-											newValue[this.module.packAppAndDlcIds(+appId, +value[appId])] = '';
-										else
-											newValue[appId] = '';
-									}
+								// Convert appId: dlc id to packed
+								let newValue: IDDictionary = {};
+								for(let appId in value){
+									if(appStore.GetAppOverviewByAppID(+appId)?.app_type == SteamAppTypeShortcut)
+										newValue[this.module.packAppAndDlcIds(+appId, +value[appId])] = '';
+									else
+										newValue[appId] = '';
+								}
 
-									setDlcOverrides(newValue);
-									this.dlcOverrides = newValue;
-									void this.onOverridesChange(oldValue, newValue);
-								}}
-								resultsForApp={async (appId) => {
-									// Packed appId + dlcId comes from config,
-									// just appId comes from dropdown options
-									let [realAppId, _] = this.module.unpackAppAndDlcIds(appId);
-									if(appStore.GetAppOverviewByAppID(realAppId)?.app_type == SteamAppTypeShortcut){
-										return [{
-											title: '',
-											id: ''
-										}];
-									}
-									else{
-										let data = await this.provide(appId);
-										return (data?.dlcs
-											?.filter(d => d.name !== t("otherDlcsAchievementSet"))
-											.map((d, i) => ({
-												title: d.name,
-												id: i
-											})) ?? []);
-									}
-								}} />
-						}
-					</DialogControlsSection>
-				}
+								setDlcOverrides(newValue);
+								this.dlcOverrides = newValue;
+								void this.onOverridesChange(oldValue, newValue);
+							}}
+							resultsForApp={async (appId) => {
+								// Packed appId + dlcId comes from config,
+								// just appId comes from dropdown options
+								let [realAppId, _] = this.module.unpackAppAndDlcIds(appId);
+								if(appStore.GetAppOverviewByAppID(realAppId)?.app_type == SteamAppTypeShortcut){
+									return [{
+										title: '',
+										id: ''
+									}];
+								}
+								else{
+									let data = await this.provide(appId);
+									return (data?.dlcs
+										?.filter(d => d.name !== t("otherDlcsAchievementSet"))
+										.map((d, i) => ({
+											title: d.name,
+											id: i
+										})) ?? []);
+								}
+							}} />
+					}
+				</DialogControlsSection>
 			</>
 		)
 	}

@@ -262,8 +262,7 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 
 	logger: Logger = new Logger(this.identifier);
 
-	public hasAchievementSetsSupport!: boolean; // Assigned in addMounts, not assigning because overrides addMounts otherwise
-	private queryCache?: {
+	private queryCache!: {
 		getQueryCache(): {
 			findAll(options: { predicate: (query: CacheEvent['query']) => boolean; }): CacheEvent['query'][];
 			subscribe(callback: (event: CacheEvent) => void): () => void; // Returns function to call to unsubscribe
@@ -289,25 +288,23 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 
 		await super.removeCache(appId);
 
-		if(this.hasAchievementSetsSupport && this.queryCache){
-			// Remove achievements cache
+		// Remove achievements cache
+		this.queryCache.invalidateQueries({
+			queryKey: ["achievements", appId]
+		});
+
+		// Remove info cache for base game + dlcs
+		this.queryCache.invalidateQueries({
+			queryKey: ["StoreItem", "app_" + appId]
+		});
+		for(let i = 0; i < dlcs; i++){
+			let id = this.packAppAndDlcIds(appId, i);
+
 			this.queryCache.invalidateQueries({
-				queryKey: ["achievements", appId]
+				queryKey: ["StoreItem", "app_" + id]
 			});
 
-			// Remove info cache for base game + dlcs
-			this.queryCache.invalidateQueries({
-				queryKey: ["StoreItem", "app_" + appId]
-			});
-			for(let i = 0; i < dlcs; i++){
-				let id = this.packAppAndDlcIds(appId, i);
-
-				this.queryCache.invalidateQueries({
-					queryKey: ["StoreItem", "app_" + id]
-				});
-
-				await SteamClient.Apps.ClearCustomArtworkForApp(id, ELibraryAssetType.Header);
-			}
+			await SteamClient.Apps.ClearCustomArtworkForApp(id, ELibraryAssetType.Header);
 		}
 
 		let appData = appDetailsStore.GetAppData(appId);
@@ -346,12 +343,10 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 		}
 
 		// Clear only progress
-		if(this.hasAchievementSetsSupport && this.queryCache){
-			this.queryCache.invalidateQueries({
-				queryKey: ["achievements", appId, "user_achievements"],
-				exact: true
-			});
-		}
+		this.queryCache.invalidateQueries({
+			queryKey: ["achievements", appId, "user_achievements"],
+			exact: true
+		});
 	}
 
 	addMounts(mounts: Mounts): void {
@@ -632,8 +627,6 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 		if(PlayerModule && module.queryCache && PlayerModule.GetGameAchievements &&
 			PlayerModule.GetGlobalAchievementPercentages &&
 			PlayerModule.GetUserAchievements && AppInfo){
-
-			module.hasAchievementSetsSupport = true;
 
 			// DEV: maybe move all patches to getQueryCache?
 
@@ -989,7 +982,7 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 			});
 		}
 		else
-			module.hasAchievementSetsSupport = false;
+			throw new Error("Missing achievement sets");
 	}
 
 	
@@ -1053,7 +1046,7 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 	}
 
 	progressDescription(data?: AchievementsData): string{
-		if(data?.groups.length && data.groups.length > 1 && this.hasAchievementSetsSupport){
+		if(data?.groups.length && data.groups.length > 1){
 			return t("foundAchievementsSets")
 				.replace("{num1}", data.groups.flatMap(g => g.achievements).length.toString())
 				.replace("{num2}", data.groups.filter(g => g.achievements.length).length.toString());
@@ -1166,21 +1159,19 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 					</Field>
 				</DialogControlsSection>
 
-				{
-					this.hasAchievementSetsSupport && <DialogControlsSection>
-						<Field
-							label={t("achievementsSettingsDlcRibbon")}
-							description={t("achievementsSettingsDlcRibbonDesc")}>
-							<Toggle
-								value={dlcRibbon}
-								disabled={loadingData.loading}
-								onChange={(checked) => {
-									setDlcRibbon(checked);
-									this.dlcRibbon = checked;
-								}}/>
-						</Field>
-					</DialogControlsSection>
-				}
+				<DialogControlsSection>
+					<Field
+						label={t("achievementsSettingsDlcRibbon")}
+						description={t("achievementsSettingsDlcRibbonDesc")}>
+						<Toggle
+							value={dlcRibbon}
+							disabled={loadingData.loading}
+							onChange={(checked) => {
+								setDlcRibbon(checked);
+								this.dlcRibbon = checked;
+							}}/>
+					</Field>
+				</DialogControlsSection>
 			</>
 		);
 	};

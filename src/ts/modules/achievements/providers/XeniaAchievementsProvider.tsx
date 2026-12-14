@@ -1167,98 +1167,52 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 			else
 				unlocked = 0;
 
-			let achievementDescription: string | undefined = undefined;
 			if(this.taFlags){
 				let flags = achievements.taFlags?.[achievement.id] ?? 0;
 				if(flags){
-					if(flags & TrueAchievementsFlags.MultiplePlaythroughsRequired){
+					if(flags & TrueAchievementsFlags.MultiplePlaythroughsRequired)
 						groupId += 1;
-						if(!this.module.hasAchievementSetsSupport)
-							achievementDescription = t("xeniaTaFlagsMultiplePlaythroughsRequired");
-					}
-					else if(flags & TrueAchievementsFlags.Missable){
+					else if(flags & TrueAchievementsFlags.Missable)
 						groupId += 2;
-						if(!this.module.hasAchievementSetsSupport)
-							achievementDescription = t("xeniaTaFlagsMissable");
-					}
-					else if(flags & TrueAchievementsFlags.StoryCompleted){
+					else if(flags & TrueAchievementsFlags.StoryCompleted)
 						groupId += 3;
-						if(!this.module.hasAchievementSetsSupport)
-							achievementDescription = t("xeniaTaFlagsStoryCompleted");
-					}
-					else if(flags & TrueAchievementsFlags.MainStoryline){
+					else if(flags & TrueAchievementsFlags.MainStoryline)
 						groupId += 4;
-						if(!this.module.hasAchievementSetsSupport)
-							achievementDescription = t("xeniaTaFlagsMainStoryline");
-					}
-					else if(flags & TrueAchievementsFlags.DifficultySpecific){
+					else if(flags & TrueAchievementsFlags.DifficultySpecific)
 						groupId += 5;
-						if(!this.module.hasAchievementSetsSupport)
-							achievementDescription = t("xeniaTaFlagsDifficultySpecific");
-					}
-					else if(flags & TrueAchievementsFlags.TimeDate){
+					else if(flags & TrueAchievementsFlags.TimeDate)
 						groupId += 6;
-						if(!this.module.hasAchievementSetsSupport)
-							achievementDescription = t("xeniaTaFlagsTimeDate");
-					}
-					else if(flags & TrueAchievementsFlags.Viral){
+					else if(flags & TrueAchievementsFlags.Viral)
 						groupId += 7;
-						if(!this.module.hasAchievementSetsSupport)
-							achievementDescription = t("xeniaTaFlagsViral");
-					}
-					else if(flags & TrueAchievementsFlags.OnlineGameMode){
+					else if(flags & TrueAchievementsFlags.OnlineGameMode)
 						groupId += 8;
-						if(!this.module.hasAchievementSetsSupport)
-							achievementDescription = t("xeniaTaFlagsOnlineGameMode");
-					}
-					else if(flags & TrueAchievementsFlags.Collectable){
+					else if(flags & TrueAchievementsFlags.Collectable)
 						groupId += 9;
-						if(!this.module.hasAchievementSetsSupport)
-							achievementDescription = t("xeniaTaFlagsCollectable");
-					}
-					else if((flags & TrueAchievementsFlags.CumulativeMinus) || (flags & TrueAchievementsFlags.CumulativePlus)){
+					else if((flags & TrueAchievementsFlags.CumulativeMinus) || (flags & TrueAchievementsFlags.CumulativePlus))
 						groupId += 10;
-						if(!this.module.hasAchievementSetsSupport)
-							achievementDescription = t("xeniaTaFlagsCumulative");
-					}
-					else if(flags & TrueAchievementsFlags.Level){
+					else if(flags & TrueAchievementsFlags.Level)
 						groupId += 11;
-						if(!this.module.hasAchievementSetsSupport)
-							achievementDescription = t("xeniaTaFlagsLevel");
-					}
 				}
 			}
 			else if(this.achievementTypes){
 				switch(achievement.flags?.type){
 				case 'Completion':
 					groupId += 1;
-					if(!this.module.hasAchievementSetsSupport)
-						achievementDescription = t("xeniaAchievementTypeCompletion");
 					break;
 				case 'Leveling':
 					groupId += 2;
-					if(!this.module.hasAchievementSetsSupport)
-						achievementDescription = t("xeniaAchievementTypeLeveling");
 					break;
 				case 'Unlock':
 					groupId += 3;
-					if(!this.module.hasAchievementSetsSupport)
-						achievementDescription = t("xeniaAchievementTypeUnlock");
 					break;
 				case 'Event':
 					groupId += 4;
-					if(!this.module.hasAchievementSetsSupport)
-						achievementDescription = t("xeniaAchievementTypeEvent");
 					break;
 				case 'Tournament':
 					groupId += 5;
-					if(!this.module.hasAchievementSetsSupport)
-						achievementDescription = t("xeniaAchievementTypeTournament");
 					break;
 				case 'Checkpoint':
 					groupId += 6;
-					if(!this.module.hasAchievementSetsSupport)
-						achievementDescription = t("xeniaAchievementTypeCheckpoint");
 					break;
 				}
 			}
@@ -1281,7 +1235,6 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 				rtUnlocked: unlocked,
 				strDescription: [
 					((this.gamerscore && achievement.gamerscore) ? `G ${achievement.gamerscore}` : undefined),
-					achievementDescription,
 					(((achieved && this.descriptionLocked == null) || this.descriptionLocked === false) ?
 						achievement.description_achieved :
 						achievement.description_unachieved)
@@ -1355,13 +1308,13 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 			t("xeniaUserPathInstructions") + "  \n" +
 			`![Xenia Profile Menu](${xeniaProfile})`;
 
-		const achievementTypesMarkdown = (this.module.hasAchievementSetsSupport ? t("xeniaAchievementTypesSetsDesc") : t("xeniaAchievementTypesPrefixDesc")) + "  \n" +
+		const achievementTypesMarkdown = t("xeniaAchievementTypesSetsDesc") + "  \n" +
 			t("settingsMutuallyExclusive")
-				.replace("{setting}", (this.module.hasAchievementSetsSupport ? t("xeniaTaFlagsSets") : t("xeniaTaFlagsPrefixes")));
+				.replace("{setting}", t("xeniaTaFlagsSets"));
 
-		const taFlagsMarkdown = (this.module.hasAchievementSetsSupport ? t("xeniaTaFlagsSetsDesc") : t("xeniaTaFlagsPrefixesDesc")) + "  \n" +
+		const taFlagsMarkdown = t("xeniaTaFlagsSetsDesc") + "  \n" +
 			t("settingsMutuallyExclusive")
-				.replace("{setting}", (this.module.hasAchievementSetsSupport ? t("xeniaAchievementTypesSets") : t("xeniaAchievementTypesPrefix"))) + "  \n" +
+				.replace("{setting}", t("xeniaAchievementTypesSets")) + "  \n" +
 			t("moreInfoUrl")
 				.replace('{url}', '[trueachievements.com](https://www.trueachievements.com/help/achievementflags)')
 
@@ -1444,9 +1397,9 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 				</DialogControlsSection>
 
 				<DialogControlsSection>
-					<DialogControlsSectionHeader>{(this.module.hasAchievementSetsSupport ? t("settingsAchievementsSets") : t("settingsAchievementsPrefixes"))}</DialogControlsSectionHeader>
+					<DialogControlsSectionHeader>{t("settingsAchievementsSets")}</DialogControlsSectionHeader>
 					<Field
-						label={(this.module.hasAchievementSetsSupport ? t("xeniaAchievementTypesSets") : t("xeniaAchievementTypesPrefix"))}
+						label={t("xeniaAchievementTypesSets")}
 						description={<Markdown>{achievementTypesMarkdown}</Markdown>}>
 						<Toggle
 							value={achievementTypes}
@@ -1457,8 +1410,8 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 							}}/>
 					</Field>
 					<Field
-						label={(this.module.hasAchievementSetsSupport ? t("xeniaDlcsSets") : t("xeniaDlcsPrefix"))}
-						description={(this.module.hasAchievementSetsSupport ? t("xeniaDlcsSetsDesc") : t("xeniaDlcsPrefixDesc"))}>
+						label={t("xeniaDlcsSets")}
+						description={t("xeniaDlcsSetsDesc")}>
 						<Toggle
 							value={dlcs}
 							disabled={loadingData.loading}
@@ -1467,43 +1420,40 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 								this.dlcs = checked;
 							}}/>
 					</Field>
-					{
-						this.module.hasAchievementSetsSupport ?
-							<Field
-								label={t("xeniaTitleUpdatesSets")}
-								description={t("xeniaTitleUpdatesSetsDesc")}
-								childrenContainerWidth={'fixed'}>
-								<Dropdown
-									rgOptions={[
-										{ data: true, label: t("settingsAchievementsCreateSetNormal") },
-										{ data: null, label: t("settingsAchievementsCreateSetDlc") },
-										{ data: false, label: t("settingsAchievementsCreateSetNone") }
-									]}
-									selectedOption={titleUpdates}
-									disabled={loadingData.loading}
-									onChange={(newVal) => {
-										setTitleUpdates(newVal.data);
-										this.titleUpdates = newVal.data;
-									}} />
-							</Field> :
-							<Field
-								label={t("xeniaTitleUpdatesPrefix")}
-								description={t("xeniaTitleUpdatesPrefixDesc")}>
-								<Toggle
-									value={(titleUpdates ?? true)}
-									disabled={loadingData.loading}
-									onChange={(checked) => {
-										setTitleUpdates(checked);
-										this.titleUpdates = checked;
-									}}/>
-							</Field>
-					}
+					<Field
+						label={t("xeniaTitleUpdatesSets")}
+						description={t("xeniaTitleUpdatesSetsDesc")}
+						childrenContainerWidth={'fixed'}>
+						<Dropdown
+							rgOptions={[
+								{ data: true, label: t("settingsAchievementsCreateSetNormal") },
+								{ data: null, label: t("settingsAchievementsCreateSetDlc") },
+								{ data: false, label: t("settingsAchievementsCreateSetNone") }
+							]}
+							selectedOption={titleUpdates}
+							disabled={loadingData.loading}
+							onChange={(newVal) => {
+								setTitleUpdates(newVal.data);
+								this.titleUpdates = newVal.data;
+							}} />
+					</Field> :
+					<Field
+						label={t("xeniaTitleUpdatesPrefix")}
+						description={t("xeniaTitleUpdatesPrefixDesc")}>
+						<Toggle
+							value={(titleUpdates ?? true)}
+							disabled={loadingData.loading}
+							onChange={(checked) => {
+								setTitleUpdates(checked);
+								this.titleUpdates = checked;
+							}}/>
+					</Field>
 				</DialogControlsSection>
 
 				<DialogControlsSection>
 					<DialogControlsSectionHeader>{t("xeniaTrueAchievements")}</DialogControlsSectionHeader>
 					<Field
-						label={(this.module.hasAchievementSetsSupport ? t("xeniaTaFlagsSets") : t("xeniaTaFlagsPrefixes"))}
+						label={t("xeniaTaFlagsSets")}
 						description={<Markdown>{taFlagsMarkdown}</Markdown>}>
 						<Toggle
 							value={taFlags}
@@ -1557,57 +1507,56 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 						defaultResults={(results, appId) => this.pickDefaultTAEntry(results, appId)} />
 				</DialogControlsSection>
 
-				{ this.module.hasAchievementSetsSupport && <DialogControlsSection>
-						<DialogControlsSectionHeader>{t("xeniaDBox")}</DialogControlsSectionHeader>
-						<Field
-							label={t("fuzziness")}
-							description={
-								<SliderField
-									value={dboxFuzziness}
-									disabled={loadingData.loading}
-									min={0}
-									max={20}
-									step={1}
-									showValue={true}
-									resetValue={5}
-									editableValue={true}
-									validValues={'steps'}
-									onChange={(value) => {
-										setDboxFuzziness(value);
-										this.dboxFuzziness = value;
-									}}
-								/>
-							} />
-						<IdOverrideDlcComponent
-							source={this}
-							value={dboxOverrides}
-							disabled={loadingData.loading}
-							onChange={(value) => {
-								// Overrides' ids are already packed
-								let oldValue = this.dboxOverrides;
-								setDboxOverrides(value);
-								this.dboxOverrides = value;
-								void this.onOverridesChange(oldValue, value);
-							}}
-							resultsForApp={(appId) => Promise.resolve(
-								(this.gameAchievements[appId]?.tus?.list ?? [])
-									.map((t, i) => ({ id: i, title: t.name }))
-									.concat((this.gameAchievements[appId]?.dlcs?.list ?? [])
-										.map((d, i) => ({ id: dlcPackedOffset + i, title: d.name }))))}
-							resultsForDlc={(appId, _) => this.throttle(() => this.getAllDBoxForGame(appId))}
-							packAppAndDlc={(appId, dlc) => this.module.packAppAndDlcIds(appId, dlc)}
-							unpackAppAndDlc={(id) => this.module.unpackAppAndDlcIds(id)}
-							defaultResults={async (results, appId, dlc) => {
-								let entries = dlc >= dlcPackedOffset ? this.gameAchievements[appId]?.dlcs?.list : this.gameAchievements[appId]?.tus?.list;
-								if(dlc >= dlcPackedOffset)
-									dlc -= dlcPackedOffset;
-								if(!entries?.[dlc])
-									return [];
-								else
-									return this.pickDefaultDBoxEntry(results, entries![dlc].name);
-							}} />
-					</DialogControlsSection>
-				}
+				<DialogControlsSection>
+					<DialogControlsSectionHeader>{t("xeniaDBox")}</DialogControlsSectionHeader>
+					<Field
+						label={t("fuzziness")}
+						description={
+							<SliderField
+								value={dboxFuzziness}
+								disabled={loadingData.loading}
+								min={0}
+								max={20}
+								step={1}
+								showValue={true}
+								resetValue={5}
+								editableValue={true}
+								validValues={'steps'}
+								onChange={(value) => {
+									setDboxFuzziness(value);
+									this.dboxFuzziness = value;
+								}}
+							/>
+						} />
+					<IdOverrideDlcComponent
+						source={this}
+						value={dboxOverrides}
+						disabled={loadingData.loading}
+						onChange={(value) => {
+							// Overrides' ids are already packed
+							let oldValue = this.dboxOverrides;
+							setDboxOverrides(value);
+							this.dboxOverrides = value;
+							void this.onOverridesChange(oldValue, value);
+						}}
+						resultsForApp={(appId) => Promise.resolve(
+							(this.gameAchievements[appId]?.tus?.list ?? [])
+								.map((t, i) => ({ id: i, title: t.name }))
+								.concat((this.gameAchievements[appId]?.dlcs?.list ?? [])
+									.map((d, i) => ({ id: dlcPackedOffset + i, title: d.name }))))}
+						resultsForDlc={(appId, _) => this.throttle(() => this.getAllDBoxForGame(appId))}
+						packAppAndDlc={(appId, dlc) => this.module.packAppAndDlcIds(appId, dlc)}
+						unpackAppAndDlc={(id) => this.module.unpackAppAndDlcIds(id)}
+						defaultResults={async (results, appId, dlc) => {
+							let entries = dlc >= dlcPackedOffset ? this.gameAchievements[appId]?.dlcs?.list : this.gameAchievements[appId]?.tus?.list;
+							if(dlc >= dlcPackedOffset)
+								dlc -= dlcPackedOffset;
+							if(!entries?.[dlc])
+								return [];
+							else
+								return this.pickDefaultDBoxEntry(results, entries![dlc].name);
+						}} />
+				</DialogControlsSection>
 
 				<DialogControlsSection>
 					<DialogControlsSectionHeader>{t("xeniaOpenXbl")}</DialogControlsSectionHeader>
@@ -1639,66 +1588,64 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 					</Field>
 				</DialogControlsSection>
 
-				{
-					this.module.hasAchievementSetsSupport && <DialogControlsSection>
-						<DialogControlsSectionHeader>{t("settingsAchievementsDlcs")}</DialogControlsSectionHeader>
-						<Field
-							label={t("xeniaDlcOwnership")}
-							description={t("xeniaDlcOwnershipDesc")}>
-							<Toggle
-								value={dlcOwnership}
-								disabled={loadingData.loading}
-								onChange={(checked) => {
-									setDlcOwnership(checked);
-									this.dlcOwnership = checked;
-								}}/>
-						</Field>
-						{
-							dlcOwnership && <IdOverrideComponent
-								label={t("settingsDlcOverrides")}
-								description={t("settingsDlcOverridesDesc")}
-								source={this}
-								value={dlcOverrides}
-								disabled={loadingData.loading}
-								onChange={(value) => {
-									let oldValue = this.dlcOverrides;
+				<DialogControlsSection>
+					<DialogControlsSectionHeader>{t("settingsAchievementsDlcs")}</DialogControlsSectionHeader>
+					<Field
+						label={t("xeniaDlcOwnership")}
+						description={t("xeniaDlcOwnershipDesc")}>
+						<Toggle
+							value={dlcOwnership}
+							disabled={loadingData.loading}
+							onChange={(checked) => {
+								setDlcOwnership(checked);
+								this.dlcOwnership = checked;
+							}}/>
+					</Field>
+					{
+						dlcOwnership && <IdOverrideComponent
+							label={t("settingsDlcOverrides")}
+							description={t("settingsDlcOverridesDesc")}
+							source={this}
+							value={dlcOverrides}
+							disabled={loadingData.loading}
+							onChange={(value) => {
+								let oldValue = this.dlcOverrides;
 
-									// Convert appId: dlc id to packed
-									let newValue: IDDictionary = {};
-									for(let appId in value){
-										if(appStore.GetAppOverviewByAppID(+appId)?.app_type == SteamAppTypeShortcut)
-											newValue[this.module.packAppAndDlcIds(+appId, +value[appId])] = '';
-										else
-											newValue[appId] = '';
-									}
+								// Convert appId: dlc id to packed
+								let newValue: IDDictionary = {};
+								for(let appId in value){
+									if(appStore.GetAppOverviewByAppID(+appId)?.app_type == SteamAppTypeShortcut)
+										newValue[this.module.packAppAndDlcIds(+appId, +value[appId])] = '';
+									else
+										newValue[appId] = '';
+								}
 
-									setDlcOverrides(newValue);
-									this.dlcOverrides = newValue;
-									void this.onOverridesChange(oldValue, newValue);
-								}}
-								resultsForApp={async (appId) => {
-									// Packed appId + dlcId comes from config,
-									// just appId comes from dropdown options
-									let [realAppId, _] = this.module.unpackAppAndDlcIds(appId);
-									if(appStore.GetAppOverviewByAppID(realAppId)?.app_type == SteamAppTypeShortcut){
-										return [{
-											title: '',
-											id: ''
-										}];
-									}
-									else{
-										let data = await this.provide(appId);
-										return (data?.dlcs
-											?.filter(d => d.name !== t("otherDlcsAchievementSet"))
-											.map((d, i) => ({
-												title: d.name,
-												id: i
-											})) ?? []);
-									}
-								}} />
-						}
-					</DialogControlsSection>
-				}
+								setDlcOverrides(newValue);
+								this.dlcOverrides = newValue;
+								void this.onOverridesChange(oldValue, newValue);
+							}}
+							resultsForApp={async (appId) => {
+								// Packed appId + dlcId comes from config,
+								// just appId comes from dropdown options
+								let [realAppId, _] = this.module.unpackAppAndDlcIds(appId);
+								if(appStore.GetAppOverviewByAppID(realAppId)?.app_type == SteamAppTypeShortcut){
+									return [{
+										title: '',
+										id: ''
+									}];
+								}
+								else{
+									let data = await this.provide(appId);
+									return (data?.dlcs
+										?.filter(d => d.name !== t("otherDlcsAchievementSet"))
+										.map((d, i) => ({
+											title: d.name,
+											id: i
+										})) ?? []);
+								}
+							}} />
+					}
+				</DialogControlsSection>
 			</>
 		)
 	}

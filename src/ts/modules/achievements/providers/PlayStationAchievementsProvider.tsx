@@ -603,7 +603,6 @@ export abstract class PlayStationAchievementsProvider<
 				// >= 0 the offset is local (multipleSets and multipleGroups),
 				// < 0 the offset is absolute (negated) - 1 (multipleGroups)
 				let trophyGroupId = 0;
-				let groupName: string | undefined;
 				if(this.trophySetsSinglePlatinum && trophy.type === 'P' && baseGame !== -1)
 					trophyGroupId = -(baseGame + 1);
 				else if(multipleGroups){
@@ -611,11 +610,8 @@ export abstract class PlayStationAchievementsProvider<
 					// Global base game
 					// https://github.com/justin-delano/PlayniteAchievements/blob/8d0b23da5f3c9abf20134e2724175ddcbaadc75d/source/Providers/RPCS3/Rpcs3Scanner.cs#L2811-L2824
 					// https://github.com/justin-delano/PlayniteAchievements/blob/3aa335410848f621e50088e4c92acd2befd2d0e6/source/Providers/ShadPS4/ShadPS4Scanner.cs#L954-L963
-					if(trophy.gid != null && trophy.gid !== '0' && trophy.gid !== '000' && trophy.gid !== 'default' && trophy.gid !== 'base'){
+					if(trophy.gid != null && trophy.gid !== '0' && trophy.gid !== '000' && trophy.gid !== 'default' && trophy.gid !== 'base')
 						trophyGroupId = groups.findIndex(g => g.id === trophy.gid);
-						let dlc = result.groups[j + trophyGroupId]?.dlc;
-						groupName = (dlc !== undefined ? result.dlcs?.[dlc]?.name : undefined);
-					}
 					else if(!multipleSets && baseGame !== -1)
 						trophyGroupId = -(baseGame + 1);
 				}
@@ -632,7 +628,6 @@ export abstract class PlayStationAchievementsProvider<
 				let trophyIdInt = parseInt(trophy.id, 10);
 				let rate = trophies[trophyId].rarity?.find(t => t.trophyId === trophyIdInt)?.trophyEarnedRate;
 
-				let trophyCategory: string | undefined = undefined;
 				if(this.trophyCategories){
 					if(hasSinglePlatinumSet)
 						groupId += 1;
@@ -640,24 +635,16 @@ export abstract class PlayStationAchievementsProvider<
 					switch(trophy.type){
 					case 'B':
 						groupId += 1;
-						if(!this.module.hasAchievementSetsSupport)
-							trophyCategory = "🟧";
 						break;
 					case 'S':
 						groupId += 2;
-						if(!this.module.hasAchievementSetsSupport)
-							trophyCategory = "⬜";
 						break;
 					case 'G':
 						groupId += 3;
-						if(!this.module.hasAchievementSetsSupport)
-							trophyCategory = "🟨";
 						break;
 					case 'P':
 						if(!hasSinglePlatinumSet)
 							groupId += 4;
-						if(!this.module.hasAchievementSetsSupport)
-							trophyCategory = "💎";
 						break;
 					}
 				}
@@ -671,9 +658,7 @@ export abstract class PlayStationAchievementsProvider<
 							trophies[trophyId].progress[trophy.id].unlock_time_utc! :
 							0,
 					strDescription: [
-						(!this.module.hasAchievementSetsSupport ? groupName :
-							(multipleSets && this.trophySetsSinglePlatinum && trophy.type === 'P' && baseGame !== -1 ? trophySetName : undefined)),
-						trophyCategory,
+						(multipleSets && this.trophySetsSinglePlatinum && trophy.type === 'P' && baseGame !== -1 ? trophySetName : undefined),
 						trophy.detail
 					].filter(d => d).join(' - '),
 					strID: trophyId + "_" + trophy.id,

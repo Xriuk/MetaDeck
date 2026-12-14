@@ -355,10 +355,6 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 						);
 					}
 				}
-				
-				let subsetTitle = ((!this.module.hasAchievementSetsSupport && (multipleParents || multipleSubsets) && !isBase && !isBaseGroup) ? 
-					gameTitle : 
-					undefined);
 
 				// Add achievements
 				for(let achievement of Object.values(game.Achievements)
@@ -368,23 +364,16 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 						
 					let achieved = !!achievement.DateEarned;
 
-					let achievementType: string | undefined = undefined;
 					if(this.achievementTypes){
 						switch((achievement as any).Type){
 						case 'progression':
 							groupId += 1;
-							if(!this.module.hasAchievementSetsSupport)
-								achievementType = t("raAchievementTypeProgression");
 							break;
 						case 'missable':
 							groupId += 2;
-							if(!this.module.hasAchievementSetsSupport)
-								achievementType = t("raAchievementTypeMissable");
 							break;
 						case 'win_condition':
 							groupId += 3;
-							if(!this.module.hasAchievementSetsSupport)
-								achievementType = t("raAchievementTypeCompletion");
 							break;
 						}
 					}
@@ -399,9 +388,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 								0) :
 							0,
 						strDescription: [
-							subsetTitle,
 							(this.points ? `${achievement.Points} CP` : undefined),
-							achievementType,
 							achievement.Description
 						].filter(d => d).join(' - '),
 						strID: achievement.ID,
@@ -502,10 +489,10 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 
 				{
 					!props?.inherited && <DialogControlsSection>
-						<DialogControlsSectionHeader>{(this.module.hasAchievementSetsSupport ? t("settingsAchievementsSets") : t("settingsAchievementsPrefixes"))}</DialogControlsSectionHeader>
+						<DialogControlsSectionHeader>{t("settingsAchievementsSets")}</DialogControlsSectionHeader>
 						<Field
-							label={(this.module.hasAchievementSetsSupport ? t("raAchievementTypesSets") : t("raAchievementTypesPrefix"))}
-							description={(this.module.hasAchievementSetsSupport ? t("raAchievementTypesSetsDesc") : t("raAchievementTypesPrefixDesc"))}>
+							label={t("raAchievementTypesSets")}
+							description={ t("raAchievementTypesSetsDesc")}>
 							<Toggle
 								value={achievementTypes}
 								disabled={loadingData.loading}
@@ -515,8 +502,8 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 								}}/>
 						</Field>
 						<Field
-							label={(this.module.hasAchievementSetsSupport ? t("raParentSetSets") : t("raParentSetPrefixes"))}
-							description={(this.module.hasAchievementSetsSupport ? t("raParentSetSetsDesc") : t("raParentSetPrefixesDesc"))}>
+							label={t("raParentSetSets")}
+							description={t("raParentSetSetsDesc")}>
 							<Toggle
 								value={parentSets}
 								disabled={loadingData.loading}
@@ -525,45 +512,27 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 									this.parentSets = checked;
 								}}/>
 						</Field>
-						{
-							this.module.hasAchievementSetsSupport ? 
-								<Field
-									label={t("raSubsetSetSets")}
-									description={!subsets ?
-										t("settingsDependencyNotMet")
-											.replace("{setting1}", t("raSubsetSetSets"))
-											.replace("{setting2}", t("raSubsets")) :
-										t("raSubsetSetSetsDesc")}
-									childrenContainerWidth={'fixed'}>
-									<Dropdown
-										rgOptions={[
-											{ data: true, label: t("settingsAchievementsCreateSetNormal") },
-											{ data: null, label: t("settingsAchievementsCreateSetDlc") },
-											{ data: false, label: t("settingsAchievementsCreateSetNone") }
-										]}
-										selectedOption={subsetsSets}
-										disabled={loadingData.loading}
-										onChange={(newVal) => {
-											setSubsetsSets(newVal.data);
-											this.subsetsSets = newVal.data;
-										}} />
-								</Field> :
-								<Field
-									label={t("raSubsetSetPrefixes")}
-									description={!subsets ?
-										t("settingsDependencyNotMet")
-											.replace("{setting1}", t("raSubsetSetPrefixes"))
-											.replace("{setting2}", t("raSubsets")) :
-										t("raSubsetSetPrefixesDesc")}>
-									<Toggle
-										value={(subsetsSets ?? true)}
-										disabled={loadingData.loading || !subsets}
-										onChange={(checked) => {
-											setSubsetsSets(checked);
-											this.subsetsSets = checked;
-										}}/>
-								</Field>
-						}
+						<Field
+							label={t("raSubsetSetSets")}
+							description={!subsets ?
+								t("settingsDependencyNotMet")
+									.replace("{setting1}", t("raSubsetSetSets"))
+									.replace("{setting2}", t("raSubsets")) :
+								t("raSubsetSetSetsDesc")}
+							childrenContainerWidth={'fixed'}>
+							<Dropdown
+								rgOptions={[
+									{ data: true, label: t("settingsAchievementsCreateSetNormal") },
+									{ data: null, label: t("settingsAchievementsCreateSetDlc") },
+									{ data: false, label: t("settingsAchievementsCreateSetNone") }
+								]}
+								selectedOption={subsetsSets}
+								disabled={loadingData.loading}
+								onChange={(newVal) => {
+									setSubsetsSets(newVal.data);
+									this.subsetsSets = newVal.data;
+								}} />
+						</Field>
 					</DialogControlsSection>
 				}
 			</>

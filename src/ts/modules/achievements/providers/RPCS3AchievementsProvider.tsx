@@ -468,10 +468,10 @@ export class RPCS3AchievementsProvider extends PlayStationAchievementsProvider<'
 
 				{
 					!props?.inherited && <DialogControlsSection>
-						<DialogControlsSectionHeader>{(this.module.hasAchievementSetsSupport ? t("settingsAchievementsSets") : t("settingsAchievementsPrefixes"))}</DialogControlsSectionHeader>
+						<DialogControlsSectionHeader>{t("settingsAchievementsSets")}</DialogControlsSectionHeader>
 						<Field
-							label={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesCatSets") : t("rpcs3TrophiesCatPrefixes"))}
-							description={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesCatSetsDesc") : t("rpcs3TrophiesCatPrefixesDesc"))}>
+							label={t("rpcs3TrophiesCatSets")}
+							description={t("rpcs3TrophiesCatSetsDesc")}>
 							<Toggle
 								value={trophyCategories}
 								disabled={loadingData.loading}
@@ -481,8 +481,8 @@ export class RPCS3AchievementsProvider extends PlayStationAchievementsProvider<'
 								}}/>
 						</Field>
 						<Field
-							label={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesSetSets") : t("rpcs3TrophiesSetPrefixes"))}
-							description={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesSetSetsDesc") : t("rpcs3TrophiesSetPrefixesDesc"))}>
+							label={t("rpcs3TrophiesSetSets")}
+							description={t("rpcs3TrophiesSetSetsDesc")}>
 							<Toggle
 								value={trophySets}
 								disabled={loadingData.loading}
@@ -491,22 +491,20 @@ export class RPCS3AchievementsProvider extends PlayStationAchievementsProvider<'
 									this.trophySets = checked;
 								}}/>
 						</Field>
-						{
-							this.module.hasAchievementSetsSupport && <Field
-								label={t("rpcs3TrophiesSetSinglePlatinum")}
-								description={t("rpcs3TrophiesSetSinglePlatinumDesc")}>
-								<Toggle
-									value={trophySetsSinglePlatinum}
-									disabled={(loadingData.loading || !trophyCategories || !trophySets)}
-									onChange={(checked) => {
-										setTrophySetsSinglePlatinum(checked);
-										this.trophySetsSinglePlatinum = checked;
-									}}/>
-							</Field>
-						}
 						<Field
-							label={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesGroupSets") : t("rpcs3TrophiesGroupPrefixes"))}
-							description={(this.module.hasAchievementSetsSupport ? t("rpcs3TrophiesGroupSetsDesc") : t("rpcs3TrophiesGroupPrefixesDesc"))}>
+							label={t("rpcs3TrophiesSetSinglePlatinum")}
+							description={t("rpcs3TrophiesSetSinglePlatinumDesc")}>
+							<Toggle
+								value={trophySetsSinglePlatinum}
+								disabled={(loadingData.loading || !trophyCategories || !trophySets)}
+								onChange={(checked) => {
+									setTrophySetsSinglePlatinum(checked);
+									this.trophySetsSinglePlatinum = checked;
+								}}/>
+						</Field>
+						<Field
+							label={t("rpcs3TrophiesGroupSets")}
+							description={t("rpcs3TrophiesGroupSetsDesc")}>
 							<Toggle
 								value={trophyGroups}
 								disabled={loadingData.loading}
@@ -549,7 +547,7 @@ export class RPCS3AchievementsProvider extends PlayStationAchievementsProvider<'
 				</DialogControlsSection>
 
 				{
-					!props?.inherited && this.module.hasAchievementSetsSupport && <DialogControlsSection>
+					!props?.inherited && <DialogControlsSection>
 						<DialogControlsSectionHeader>{t("settingsAchievementsDlcs")}</DialogControlsSectionHeader>
 						<Field
 							label={t("rpcs3DlcOwnership")}

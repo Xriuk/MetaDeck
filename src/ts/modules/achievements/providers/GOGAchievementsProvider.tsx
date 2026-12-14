@@ -314,33 +314,22 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 
 		for(let achievement of achievements.items){
 			let groupId = 0;
-			let rarityLevel: string | undefined = undefined;
 			if(this.rarityLevels){
 				switch(achievement.rarity_level_slug){
 				case 'common':
 					groupId = 1;
-					if(!this.module.hasAchievementSetsSupport)
-						rarityLevel = t("gogAchievementRarityLevelCommon");
 					break;
 				case 'uncommon':
 					groupId = 2;
-					if(!this.module.hasAchievementSetsSupport)
-						rarityLevel = t("gogAchievementRarityLevelUncommon");
 					break;
 				case 'rare':
 					groupId = 3;
-					if(!this.module.hasAchievementSetsSupport)
-						rarityLevel = t("gogAchievementRarityLevelRare");
 					break;
 				case 'epic':
 					groupId = 4;
-					if(!this.module.hasAchievementSetsSupport)
-						rarityLevel = t("gogAchievementRarityLevelEpic");
 					break;
 				case 'legendary':
 					groupId = 5;
-					if(!this.module.hasAchievementSetsSupport)
-						rarityLevel = t("gogAchievementRarityLevelLegendary");
 					break;
 				}
 			}
@@ -352,10 +341,7 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 				rtUnlocked: achievement.date_unlocked ?
 					((new Date(achievement.date_unlocked).getTime() / 1000) + (new Date(achievement.date_unlocked).getTimezoneOffset() * 60)) :
 					0,
-				strDescription: [
-					rarityLevel,
-					achievement.description
-				].filter(d => d).join(' - '),
+				strDescription: achievement.description ?? '',
 				strID: achievement.achievement_key ?? achievement.achievement_id,
 				strImage: achievement.image_url_unlocked,
 				strImageLocked: achievement.image_url_locked,
@@ -455,10 +441,10 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 				{inheritSettings(this.gogProvider, { inherited: true })()}
 
 				<DialogControlsSection>
-					<DialogControlsSectionHeader>{(this.module.hasAchievementSetsSupport ? t("settingsAchievementsSets") : t("settingsAchievementsPrefixes"))}</DialogControlsSectionHeader>
+					<DialogControlsSectionHeader>{t("settingsAchievementsSets")}</DialogControlsSectionHeader>
 					<Field
-						label={(this.module.hasAchievementSetsSupport ? t("gogRarityLevelsSets") : t("gogRarityLevelsPrefix"))}
-						description={(this.module.hasAchievementSetsSupport ? t("gogRarityLevelsSetsDesc") : t("gogRarityLevelsPrefixDesc"))}>
+						label={t("gogRarityLevelsSets")}
+						description={t("gogRarityLevelsSetsDesc")}>
 						<Toggle
 							value={rarityLevels}
 							disabled={loadingData.loading}
