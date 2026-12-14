@@ -1,8 +1,8 @@
-import type { ID } from "../../../Interfaces";
-import { MultiIdShadPS4Resolver, type MultiIdShadPS4ResolverCache } from "./MultiIdShadPS4Resolver";
+import type { ID } from "../../Interfaces";
+import { MultiIdShadPS4Resolver, type MultiIdShadPS4ResolverCache } from "./SerialStation/MultiIdShadPS4Resolver";
 import { separator } from "./MultiIdResolver";
-import type { MultiIdSerialStationResolverConfig } from "./MultiIdSerialStationResolver";
-import type { ResolverConfigs } from "../../Resolver";
+import type { MultiIdSerialStationResolverConfig } from "./SerialStation/MultiIdSerialStationResolver";
+import type { ResolverConfigs } from "../../modules/Resolver";
 import { call } from "@decky/api";
 
 export interface MultiIdShadPS4NPWRResolverConfig extends MultiIdSerialStationResolverConfig{

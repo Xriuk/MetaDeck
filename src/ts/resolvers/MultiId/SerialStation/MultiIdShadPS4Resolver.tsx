@@ -3,7 +3,7 @@ import {getAppDetails} from "../../../util";
 import { call } from "@decky/api";
 import { MultiIdSerialStationResolver, type MultiIdSerialStationResolverCache, type MultiIdSerialStationResolverConfig } from "./MultiIdSerialStationResolver";
 import { SiPlaystation4 } from "react-icons/si";
-import type { ResolverCaches } from "../../Resolver";
+import type { ResolverCaches } from "../../../modules/Resolver";
 
 export const shadPs4RomPathRegex = '(\\/home\\/deck\\/.+)\\/eboot\\.bin';
 

@@ -16,7 +16,7 @@ import { cloneDeep } from "lodash-es";
 import { removeAfterAndIncluding, removeBeforeAndIncluding } from "../../GamesDBResult";
 import { IdOverrideComponent } from "../../IdOverrideComponent";
 import { IdOverrideDlcComponent } from "../../IdOverrideDlcComponent";
-import type { DBoxMarketplaceProductsResponse } from "../../resolvers/XeniaMarketplaceResolver";
+import type { DBoxMarketplaceProductsResponse } from "../../../resolvers/XeniaMarketplaceResolver";
 import xeniaProfile from '../../../../../assets/xenia-profile.jpg';
 
 const langMap: Partial<Record<Language, number>> = {
@@ -703,11 +703,11 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 					catch{ }
 				}
 			}
-			if(this.rawgProvider.enabled && this.rawgProvider.apiKey){
+			if(this.rawgProvider.isValid){
 				const rawgAchievements = await this.rawgProvider.getAchievementsForGame(appId);
 
 				// If we have achievements we'll need to match them with local ones, but we need english titles
-				if(rawgAchievements?.length){
+				if(rawgAchievements?.some(a => a.image?.includes("rawg.io"))){
 					achievementsNames = await this.getAchievementsEnglishNames(achievements, achievements_en, rom, titleId);
 
 					let setRarity = !achievements.rarity;
@@ -717,6 +717,10 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 						if(setRarity)
 							achievements.rarity = {};
 						for(let achievement of rawgAchievements){
+							// Skip images not hosted on RAWG
+							if(!achievement.image?.includes("rawg.io"))
+								continue;
+
 							let achievementId = achievementsNames[achievement.name];
 							if(!achievementId)
 								continue;

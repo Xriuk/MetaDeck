@@ -4,7 +4,7 @@ import {t} from "../../../useTranslations";
 import { removeAfterAndIncluding, removeBeforeAndIncluding } from "../../GamesDBResult";
 import Logger from "../../../logger";
 import type { ProviderCache, ProviderConfig } from "../../Provider";
-import { separator } from "../../resolvers/MultiId/MultiIdResolver";
+import { separator } from "../../../resolvers/MultiId/MultiIdResolver";
 import { CompatdataProvider } from "../CompatdataProvider";
 import { SiPlaystation2 } from "react-icons/si";
 import { toasterToast } from "../../../util";

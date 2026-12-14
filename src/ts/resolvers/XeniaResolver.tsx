@@ -1,8 +1,8 @@
-import {Resolver, ResolverCache, ResolverConfig, type ResolverCaches} from "../Resolver";
-import {getLaunchCommand, isXeniaGame, romRegex} from "../../shortcuts";
-import {getAppDetails} from "../../util";
+import {Resolver, ResolverCache, ResolverConfig, type ResolverCaches} from "../modules/Resolver";
+import {getLaunchCommand, isXeniaGame, romRegex} from "../shortcuts";
+import {getAppDetails} from "../util";
 import { call } from "@decky/api";
-import type { ID } from "../../Interfaces";
+import type { ID } from "../Interfaces";
 import { FaXbox } from "react-icons/fa";
 
 export interface XeniaResolverConfig extends ResolverConfig{

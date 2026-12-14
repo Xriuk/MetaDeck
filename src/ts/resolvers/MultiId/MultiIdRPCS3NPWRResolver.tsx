@@ -1,10 +1,10 @@
 import { call, callable } from "@decky/api";
-import type { ID } from "../../../Interfaces";
-import { getLaunchCommand, isRPCS3Game, romRegex } from "../../../shortcuts";
-import { getAppDetails, toasterToast } from "../../../util";
-import { type ResolverCache, type ResolverConfig } from "../../Resolver";
-import { rpcs3IdRegex, rpcs3RomPathRegex } from "./MultiIdRPCS3Resolver";
-import { t } from "../../../useTranslations";
+import type { ID } from "../../Interfaces";
+import { getLaunchCommand, isRPCS3Game, romRegex } from "../../shortcuts";
+import { getAppDetails, toasterToast } from "../../util";
+import { type ResolverCache, type ResolverConfig } from "../../modules/Resolver";
+import { rpcs3IdRegex, rpcs3RomPathRegex } from "./SerialStation/MultiIdRPCS3Resolver";
+import { t } from "../../useTranslations";
 import { SiPlaystation3 } from "react-icons/si";
 import { MultiIdResolver, separator } from "./MultiIdResolver";
 

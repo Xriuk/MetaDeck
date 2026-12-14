@@ -30,7 +30,7 @@ export class Settings
 	private readonly state: MetaDeckState;
 	private readonly logger: Logger;
 
-	private readonly packet_size: number = 4000; // chars
+	private readonly packet_size: number = 8000; // chars
 
 	static readonly defaultConfig: ConfigData = {
 		version: version,
@@ -297,6 +297,23 @@ export class Settings
 							}
 						}
 					},
+					vita3k: {
+						enabled: true,
+						user_path: '/home/deck/Emulation/storage/Vita3K/ux0/user/00',
+						language: null,
+						trophy_categories: true,
+						trophy_sets: true,
+						trophy_sets_single_platinum: true,
+						trophy_groups: true,
+						dlc_ownership: true,
+						dlc_overrides: {},
+						excluded_apps: [],
+						resolvers: {
+							vita3k_npwr: {
+								enabled: true
+							}
+						}
+					},
 					xenia: {
 						enabled: true,
 						user_path: null, // Will try auto-detecting if single profile
@@ -353,6 +370,10 @@ export class Settings
 			shadps4: {},
 			shadps4_npwr: {
 				roms_path: '/home/deck/Emulation/roms/ps4'
+			},
+			vita3k: {},
+			vita3k_npwr: {
+				ux0_path: '/home/deck/Emulation/storage/Vita3K/ux0',
 			},
 			xenia: {},
 			xenia_marketplace: {},
@@ -411,6 +432,9 @@ export class Settings
 					shadps4: {
 						game_trophies: {}
 					},
+					vita3k: {
+						game_trophies: {}
+					},
 					xenia: {
 						game_achievements: {}
 					},
@@ -451,6 +475,14 @@ export class Settings
 				title_ids: {}
 			},
 			shadps4_npwr: {
+				title_ids: {},
+				npwr_ids: {}
+			},
+			// Not used, uses vita3k_npwr below instead
+			vita3k: {
+				title_ids: {}
+			},
+			vita3k_npwr: {
 				title_ids: {},
 				npwr_ids: {}
 			},
@@ -804,7 +836,7 @@ export class Settings
 	}
 
 
-	public async runInDisabledSaveState(action: () => Promise<void>): Promise<void>{
+	public async runInDisabledSaveState<TReturn>(action: () => Promise<TReturn>): Promise<TReturn>{
 		let releaseConfig = await this.configMutex.acquire();
 		try{
 			this.configAllowSaving++;
@@ -823,7 +855,7 @@ export class Settings
 			}
 			
 			try{
-				await action();
+				return await action();
 			}
 			finally{
 				releaseCache = await this.cacheMutex.acquire();

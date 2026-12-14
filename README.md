@@ -42,6 +42,7 @@ vscode and intellj IDEA run configs are included
 ## Credits
 
 Thanks to:
+- [Steam Cartridges](https://github.com/gunCannoli/steam-cartridges) for Vita3K TROPUSR.DAT parsing info
 - [PkgToolBox](https://github.com/seregonwar/PkgToolBox) for PS4 ESFM decryption tool
 - [SerialStation](https://www.serialstation.com) for PlayStation compatibility and accessibility support
 - [wit](https://wit.wiimm.de/wit/) for Wii id6 extraction tool

@@ -2,7 +2,7 @@ import {CompatdataData, SteamDeckCompatCategory, SteamTestResult} from "../../..
 import {t} from "../../../useTranslations";
 import Logger from "../../../logger";
 import { CompatdataProvider } from "../CompatdataProvider";
-import { separator } from "../../resolvers/MultiId/MultiIdResolver";
+import { separator } from "../../../resolvers/MultiId/MultiIdResolver";
 import type { ProviderCache, ProviderConfig } from "../../Provider";
 import { GameTDBMetadataProvider } from "../../metadata/providers/GameTDBMetadataProvider";
 import { SiPlaystation3 } from "react-icons/si";

@@ -5,7 +5,7 @@ import { t } from "../../../useTranslations";
 import { copyToClipboard, getAppDetails, toasterToast } from "../../../util";
 import { GOGMetadataProvider } from "../../metadata/providers/GOGMetadataProvider";
 import type { ProviderCache, ProviderConfig } from "../../Provider";
-import { separator } from "../../resolvers/GOG/GOGMetadataProviderResolver";
+import { separator } from "../../../resolvers/GOG/GOGMetadataProviderResolver";
 import { AchievementsProvider } from "../AchievementsProvider";
 import Logger from "../../../logger";
 import { SiGogdotcom } from "react-icons/si";

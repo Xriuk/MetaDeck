@@ -9,7 +9,7 @@ import { useMetaDeckState } from "../../../MetaDeckState";
 import { useState } from "react";
 import { DialogControlsSection, Field, Dropdown, DialogControlsSectionHeader } from "@decky/ui";
 import { FaPlaystation } from "react-icons/fa";
-import { separator } from "../../resolvers/MultiId/MultiIdResolver";
+import { separator } from "../../../resolvers/MultiId/MultiIdResolver";
 import { getLaunchCommand, getShortcutCategories, isRPCS3Game, isShadPS4Game } from "../../../shortcuts";
 
 type SerialStationPlatform = "PS3" | "PS4" | "PS5" | "DWC" | "XPERIA"; // DWC Should be PlayStation Portal(?)

@@ -1,15 +1,15 @@
 import { call, fetchNoCors } from "@decky/api";
-import type { ID } from "../../Interfaces";
+import type { ID } from "../Interfaces";
 import {
 	getLaunchCommand, isCemuGame, isEmulatedGame, isRPCS3Game, isShadPS4Game, isRyujinxGame,
 	isVita3KGame, isXemuGame, isXeniaGame, romRegex
-} from "../../shortcuts";
-import { t } from "../../useTranslations";
-import { getAppDetails, toasterToast } from "../../util";
-import { Resolver, type ResolverCache, type ResolverConfig } from "../Resolver";
+} from "../shortcuts";
+import { t } from "../useTranslations";
+import { getAppDetails, toasterToast } from "../util";
+import { Resolver, type ResolverCache, type ResolverConfig } from "../modules/Resolver";
 import { version } from "@decky/pkg";
 import { FaGamepad } from "react-icons/fa";
-import Logger from "../../logger";
+import Logger from "../logger";
 
 export interface RetroAchievementsResolverConfig extends ResolverConfig{
 	

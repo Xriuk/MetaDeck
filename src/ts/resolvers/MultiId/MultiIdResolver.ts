@@ -1,4 +1,4 @@
-import { Resolver, type ResolverIdentifier } from "../../Resolver";
+import { Resolver, type ResolverIdentifier } from "../../modules/Resolver";
 
 // Separates multiple game ids in a string
 export const separator = "$MultiId$";

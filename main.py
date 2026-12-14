@@ -52,6 +52,10 @@ SHADPS4_TROPHY_KEY = bytes([
 	0xCA, 0x7A, 0xD5, 0x86, 0xC1, 0x01, 0xB7, 0xA9
 ])
 
+PSVITA_TROPUSR_FILE_SIZE = 1648
+PSVITA_TROPUSR_MAGIC = b"\x9A\x81\xD5\x12"
+PSVITA_MAX_TROPHIES = 128 # 4x 32bit unlock masks
+
 
 GDFX_MAGIC = b"MICROSOFT*XBOX*MEDIA"
 SECTOR_SIZE = 2048
@@ -718,7 +722,8 @@ class Plugin:
 			Plugin.playstation_merge_lang_result(self, result, lang_result)
 
 		return json.dumps(result)
-		
+
+	# trophy_id used for decryption/validation only, trp_path should already point to the correct trophy_id file
 	async def shadps4_get_all_trophies_game(self, trp_path: str, trophy_id: str, locale: str) -> str:
 		result = {'trophies': []}
 
@@ -805,6 +810,141 @@ class Plugin:
 	
 	async def shadps4_check_dlc(self, dlcs_path: str, title_id: str, entitlement_label: str) -> bool:
 		return os.path.isfile(dlcs_path + "/" + title_id + "/" + entitlement_label + "/sce_sys/param.sfo")
+
+
+	async def vita3k_check_user_path(self, user_path: str) -> str | None:
+		user_path = user_path + "/user.xml"
+		if not os.path.isfile(user_path):
+			return None
+
+		with open(user_path, 'rb') as file:
+			data = xmltodict.parse(file.read(), encoding='utf-8')
+			if "user" in data and "@name" in data["user"]: # type: ignore
+				return data["user"]["@name"] # type: ignore
+
+		return None
+
+	async def vita3k_get_trophy_dir_paths(self, rom_path: str) -> list[str]:
+		if rom_path is None or rom_path == "":
+			return []
+			
+		dir = rom_path + "/sce_sys/trophy"
+		if not os.path.isdir(dir):
+			return []
+
+		return next(os.walk(dir))[1]
+
+	async def vita3k_get_all_trophies_user(self, user_path: str, trophy_id: str, locale: str) -> str:
+		result = {'trophies': []}
+
+		path = user_path + "/trophy/conf/" + trophy_id + "/"
+		if not os.path.isdir(path):
+			return json.dumps(result)
+
+		# Load info from TROPCONF.SFM
+		if os.path.isfile(path + "TROPCONF.SFM"):
+			try:
+				with open(path + "TROPCONF.SFM", 'rb') as file:
+					file_bytes = file.read()
+					result = Plugin.playstation_get_all_trophies_file(self, file_bytes)
+			except:
+				return json.dumps(result)
+
+		# Try retrieving in order: the requested language, English or default
+		if 'trophies' in result and len(result['trophies']) > 0:
+			lang_result = {'trophies': []}
+			if os.path.isfile(path + f'TROP_{locale}.SFM'):
+				try:
+					with open(path + f'TROP_{locale}.SFM', 'rb') as file:
+						file_bytes = file.read()
+						lang_result = Plugin.playstation_get_all_trophies_file(self, file_bytes)
+				except:
+					return json.dumps(result)
+			elif locale != '01' and locale != '18' and (os.path.isfile(path + 'TROP_01.SFM') or os.path.isfile(path + 'TROP_18.SFM')):
+				try:
+					with open(path + f'TROP_{('01' if os.path.isfile(path + 'TROP_01.SFM') else '18')}.SFM', 'rb') as file:
+						file_bytes = file.read()
+						lang_result = Plugin.playstation_get_all_trophies_file(self, file_bytes)
+				except:
+					return json.dumps(result)
+			elif os.path.isfile(path + 'TROP.SFM'):
+				try:
+					with open(path + 'TROP.SFM', 'rb') as file:
+						file_bytes = file.read()
+						lang_result = Plugin.playstation_get_all_trophies_file(self, file_bytes)
+				except:
+					return json.dumps(result)
+
+			Plugin.playstation_merge_lang_result(self, result, lang_result)
+
+		return json.dumps(result)
+
+	async def vita3k_get_all_trophies_game(self, trp_path: str, locale: str) -> str:
+		return await Plugin.rpcs3_get_all_trophies_game(self, trp_path, locale)
+
+	def vita3k_get_icon_user(self, user_path: str, trophy_id: str, type: str, id: str) -> str:
+		path = user_path + "/trophy/conf/" + trophy_id + "/" + type + id + ".PNG"
+		if not os.path.isfile(path):
+			return ''
+
+		with open(path, "rb") as image_file:
+			encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
+			return "data:image/png;base64," + encoded_string
+
+	async def vita3k_get_trophy_icon_user(self, user_path: str, trophy_id: str, id: str) -> str:
+		return Plugin.vita3k_get_icon_user(self, user_path, trophy_id, 'TROP', id)
+
+	async def vita3k_get_trophy_icon_game(self, trp_path: str, id: str) -> str:
+		return Plugin.playstation_get_icon_game(self, trp_path, 'TROP', id)
+
+	async def vita3k_get_group_icon_user(self, user_path: str, trophy_id: str, id: str) -> str:
+		return Plugin.vita3k_get_icon_user(self, user_path, trophy_id, 'GR', id)
+
+	async def vita3k_get_group_icon_game(self, trp_path: str, id: str) -> str:
+		return Plugin.playstation_get_icon_game(self, trp_path, 'GR', id)
+
+	# REF: https://github.com/gunCannoli/steam-cartridges/blob/523b950cb630d150127a8aafde63f027facd6d1a/backend/vita3k_trophies.lua#L10-L12
+	async def vita3k_get_all_trophies_status(self, user_path: str, trophy_id: str) -> str:
+		parsed_states = {}
+
+		path = user_path + "/trophy/data/" + trophy_id + "/TROPUSR.DAT"
+		if not os.path.isfile(path):
+			return json.dumps(parsed_states)
+
+		data = None
+		with open(path, 'rb') as file:
+			data = file.read()
+
+		if data is None or len(data) != PSVITA_TROPUSR_FILE_SIZE:
+			raise ValueError("file is shorter")
+
+		magic = data[0:4]
+		if magic != PSVITA_TROPUSR_MAGIC:
+			raise ValueError("unexpected file magic " + magic.hex())
+
+		trophies_count = struct.unpack_from("<I", data, 40)[0]
+		if trophies_count > PSVITA_MAX_TROPHIES:
+			raise ValueError("trophy count out of range")
+
+		for trophy_index in range(trophies_count):
+			trophy_mask = struct.unpack_from("<I", data, 4 + (math.floor(trophy_index) * 4))[0]
+			if trophy_mask != 0 and trophy_mask & (2 ^ (trophy_index % 32)):
+				timestamp2 = struct.unpack_from("<Q", data, 112 + (trophy_index * 8))[0]
+
+				parsed_states[str(trophy_index).zfill(3)] = {
+					'unlocked': True,
+					'unlock_time_utc': timestamp2
+				}
+			else:
+				parsed_states[str(trophy_index).zfill(3)] = {
+					'unlocked': False,
+					'unlock_time_utc': None
+				}
+
+		return json.dumps(parsed_states)
+
+	async def vita3k_check_dlc(self, ux0_path: str, title_id: str, entitlement_label: str) -> bool:
+		return os.path.isfile(ux0_path + "/addcont/" + title_id + "/" + entitlement_label + "/sce_sys/param.sfo")
 
 
 	# Inspired by https://github.com/valters-tomsons/PS2-Game-Title-Finder/tree/master

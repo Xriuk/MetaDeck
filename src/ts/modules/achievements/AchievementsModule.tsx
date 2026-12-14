@@ -18,6 +18,8 @@ import { GOGAchievementsProvider, type GOGAchievementsProviderCache, type GOGAch
 import { ELibraryAssetType } from "@decky/ui/dist/globals/steam-client/App";
 import dlcRibbon from '../../../../assets/dlc-ribbon.png';
 import { ShadPS4AchievementsProvider, type ShadPS4AchievementsProviderCache, type ShadPS4AchievementsProviderConfig } from "./providers/ShadPS4AchievementsProvider";
+import { cloneDeep } from "lodash-es";
+import { Vita3KAchievementsProvider, type Vita3KAchievementsProviderCache, type Vita3KAchievementsProviderConfig } from "./providers/Vita3KAchievementsProvider";
 
 const headerWidth = 460;
 const headerHeight = 215;
@@ -240,6 +242,7 @@ export interface AchievementsProviderConfigs{
 	ra: RetroAchievementsAchievementsProviderConfig;
 	rpcs3: RPCS3AchievementsProviderConfig;
 	shadps4: ShadPS4AchievementsProviderConfig;
+	vita3k: Vita3KAchievementsProviderConfig;
 	xenia: XeniaAchievementsProviderConfig;
 	gog: GOGAchievementsProviderConfig;
 }
@@ -248,6 +251,7 @@ export interface AchievementsProviderCaches{
 	ra: RetroAchievementsAchievementsProviderCache;
 	rpcs3: RPCS3AchievementsProviderCache;
 	shadps4: ShadPS4AchievementsProviderCache;
+	vita3k: Vita3KAchievementsProviderCache;
 	xenia: XeniaAchievementsProviderCache;
 	gog: GOGAchievementsProviderCache;
 }
@@ -275,16 +279,17 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 		new RetroAchievementsAchievementsProvider(this),
 		new RPCS3AchievementsProvider(this),
 		new ShadPS4AchievementsProvider(this),
+		new Vita3KAchievementsProvider(this),
 		new XeniaAchievementsProvider(this),
 		new GOGAchievementsProvider(this)
 	];
 
-	override async removeCache(appId: number, onlyProgress = false): Promise<void> {
+	override async removeCache(appId: number): Promise<void> {
 		let dlcs = this.data[appId]?.dlcs?.length ?? 0;
 
 		await super.removeCache(appId);
 
-		if(!onlyProgress && this.hasAchievementSetsSupport && this.queryCache){
+		if(this.hasAchievementSetsSupport && this.queryCache){
 			// Remove achievements cache
 			this.queryCache.invalidateQueries({
 				queryKey: ["achievements", appId]
@@ -320,6 +325,33 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 
 			appDetailsCache.SetCachedDataForApp(appId, "achievements", 2, appData.details!.achievements);
 		});
+	}
+
+	protected override async removeCacheRefetch(appId: number): Promise<void> {
+		await super.removeCache(appId);
+
+		let appData = appDetailsStore.GetAppData(appId);
+		if (appData?.details){
+			stateTransaction(() => {
+				appData.details!.achievements = {
+					nAchieved: 0,
+					nTotal: 0,
+					vecAchievedHidden: [],
+					vecHighlight: [],
+					vecUnachieved: []
+				};
+
+				appDetailsCache.SetCachedDataForApp(appId, "achievements", 2, appData.details!.achievements);
+			});
+		}
+
+		// Clear only progress
+		if(this.hasAchievementSetsSupport && this.queryCache){
+			this.queryCache.invalidateQueries({
+				queryKey: ["achievements", appId, "user_achievements"],
+				exact: true
+			});
+		}
 	}
 
 	addMounts(mounts: Mounts): void {
@@ -548,17 +580,13 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 		// clear cache and refetch
 		let appCloseLifetimeHook: Hook;
 		let overlayOpenLifetimeHook: Hook;
-		async function clearProgressCache(appId: number){
-			await module.removeCache(appId, true);
+		async function refetchAndUpdateAppData(appId: number){
+			let data = await module.refetchDataAsync(appId);
+			if(!data)
+				return;
 
-			if(module.hasAchievementSetsSupport && module.queryCache){
-				module.queryCache.invalidateQueries({
-					queryKey: ["achievements", appId, "user_achievements"],
-					exact: true
-				});
-			}
-
-			await module.fetchDataAsync(appId);
+			let appData = appDetailsStore.GetAppData(appId);
+			achievementsAppData(appId, appData);
 		}
 		mounts.addMount({
 			mount(){
@@ -566,16 +594,15 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 					if (!module.isValid || module.excludedApps.includes(appId))
 						return;
 
-					if(active && appStore.GetAppOverviewByAppID(appId).app_type == SteamAppTypeShortcut){
-						setTimeout(() => void clearProgressCache(appId)); // Clear at the end of frame to avoid hiding the Achievements button
-					}
+					if(active && appStore.GetAppOverviewByAppID(appId).app_type == SteamAppTypeShortcut)
+						void refetchAndUpdateAppData(appId)
 				});
 				appCloseLifetimeHook = SteamClient.GameSessions.RegisterForAppLifetimeNotifications(update =>{
 					if (!module.isValid || module.excludedApps.includes(update.unAppID))
 						return;
 
 					if (!update.bRunning && appStore.GetAppOverviewByAppID(update.unAppID).app_type == SteamAppTypeShortcut)
-						void clearProgressCache(update.unAppID);
+						void refetchAndUpdateAppData(update.unAppID);
 				});
 			},
 			dismount(){
@@ -1187,6 +1214,8 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 	override fetchData(appId: number): AchievementsData | undefined {
 		let data = super.fetchData(appId);
 
+		// DLC ribbon is applied in fetchDataNotCached already
+
 		// Something is editing the cache outside of events,
 		// so we cannot track it and we attempt to fix it whenever we can
 		this.fixAchievementIcons();
@@ -1194,11 +1223,17 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 		return data;
 	}
 
-	override async fetchDataAsync(appId: number): Promise<AchievementsData | undefined> {
-		let data = await super.fetchDataAsync(appId);
+	protected override async fetchDataNotCached(appId: number) {
+		let result = await super.fetchDataNotCached(appId);
+		if(!result)
+			return result;
 
-		if(data?.dlcs?.length && this.dlcRibbon){
-			for(let dlc of data.dlcs){
+		let [_, data] = result;
+
+		// Apply DLC ribbon, we clone data to avoid messing up cached data
+		if(this.dlcRibbon && data?.dlcs?.some(d => d.image)){
+			data = cloneDeep(data);
+			for(let dlc of data.dlcs!){
 				if(dlc.image)
 					dlc.image = await cropAndOverlayDlcRibbon(dlc.image);
 			}
@@ -1208,7 +1243,7 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 		// so we cannot track it and we attempt to fix it whenever we can
 		this.fixAchievementIcons();
 
-		return data;
+		return result;
 	}
 
 	override applyDetails(details: SteamAppDetails): Promise<void> {

@@ -1,6 +1,6 @@
 import { fetchNoCors } from "@decky/api";
-import type { ID } from "../../Interfaces";
-import type { ResolverConfig } from "../Resolver";
+import type { ID } from "../Interfaces";
+import type { ResolverConfig } from "../modules/Resolver";
 import { XeniaResolver, type XeniaResolverCache } from "./XeniaResolver";
 
 export type DBoxMarketplaceProductsResponse = {

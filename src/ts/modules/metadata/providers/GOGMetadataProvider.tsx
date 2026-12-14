@@ -10,7 +10,7 @@ import {
 } from "../../../shortcuts";
 import { SteamMetadataProvider } from "./SteamMetadataProvider";
 import { SiGogdotcom } from "react-icons/si";
-import { separator } from "../../resolvers/GOG/GOGMetadataProviderResolver";
+import { separator } from "../../../resolvers/GOG/GOGMetadataProviderResolver";
 import { DialogControlsSection, Field, Dropdown, DialogControlsSectionHeader } from "@decky/ui";
 import { useState } from "react";
 import { useMetaDeckState } from "../../../MetaDeckState";

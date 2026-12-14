@@ -215,6 +215,10 @@ export abstract class Module<
 		delete this.notCachedData[appId];
 	}
 
+	protected removeCacheRefetch(appId: number): Promise<void>{
+		return this.removeCache(appId);
+	}
+
 	async clearProviderCache(identifier: ProviderIdentifier<Module<Identifier, Prov>>){
 		await this.state.settings.runInDisabledSaveState(async () => {
 			for (let appId of this.state.apps){
@@ -304,6 +308,7 @@ export abstract class Module<
 		}
 	}
 
+	// Retrieves data from any provider
 	protected async fetchDataProviders(appId: number): Promise<[ProviderIdentifier<Module<Identifier, Prov>>, Data] | undefined>{
 		for (const provider of this.providers){
 			if(!provider.isValid || provider.excludedAppsSelf.includes(appId) || !await provider.test(appId))
@@ -319,6 +324,42 @@ export abstract class Module<
 		return undefined;
 	}
 
+	// Retrieves data from the saved provider or from any provider or returns default (if any)
+	protected async fetchDataNotCached(appId: number): Promise<[ProviderIdentifier<Module<Identifier, Prov>> | undefined, Data | null] | undefined>{
+		// Check if we have a saved provider
+		if(this.dataProviders[appId] || this.providerOverrides[appId]){
+			let providerId = this.dataProviders[appId] ?? this.providerOverrides[appId];
+			const provider = this.providers.find(p => p.identifier === providerId);
+			if(provider?.isValid && !provider.excludedAppsSelf.includes(appId) && await provider.test(appId)){
+				const data = await provider.provide(appId);
+				if(data && !this.isEmpty(data))
+					return [provider.identifier, data];
+				else if(!this.providerOverrides[appId])
+					delete this.dataProviders[appId];
+				else
+					return undefined;
+			}
+			else if(!this.providerOverrides[appId])
+				delete this.dataProviders[appId];
+			else
+				return undefined;
+		}
+
+		// Retrieve a new provider
+		const data = await this.fetchDataProviders(appId);
+		if(data)
+			return data;
+		
+		// Provide default data, if any,
+		// or still cache undefined to avoid querying continuously
+		let defaultData = await this.provideDefault(appId);
+		if(defaultData && !this.isEmpty(defaultData))
+			return [undefined, defaultData];
+		else
+			return [undefined, null];
+	}
+
+	// Returns cached data or retrieves new data
 	public async fetchDataAsync(appId: number): Promise<Data | undefined>{
 		if(this.excludedApps.includes(appId))
 			return undefined;
@@ -326,60 +367,29 @@ export abstract class Module<
 		try{
 			if (!this.hasCachedData(appId)){
 				// Prevent saving multiple times inside providers
-				await this.state.settings.runInDisabledSaveState(async () => {
-					// Check if we have a saved provider
-					if(this.dataProviders[appId] || this.providerOverrides[appId]){
-						let providerId = this.dataProviders[appId] ?? this.providerOverrides[appId];
-						const provider = this.providers.find(p => p.identifier === providerId);
-						if(provider?.isValid && !provider.excludedAppsSelf.includes(appId) && await provider.test(appId)){
-							const data = await provider.provide(appId);
-							if(data && !this.isEmpty(data)){
-								// DEV: merge with below
-								await this.provideAdditional(appId, data);
-								this.logger.debug(`Caching ${this.identifier} for ${appId}: `, data, provider.identifier);
+				let result = await this.state.settings.runInDisabledSaveState(async () => {
+					let res = await this.fetchDataNotCached(appId);
+					if(!res)
+						return null;
 
-								this.cacheData(appId, data);
-								this.dataProviders[appId] = provider.identifier;
-							}
-							else if(!this.providerOverrides[appId])
-								delete this.dataProviders[appId];
-							else
-								return undefined;
-						}
-						else if(!this.providerOverrides[appId])
-							delete this.dataProviders[appId];
-						else
-							return undefined;
-					}
+					let [provider, data] = res;
 
-					// Retrieve a new provider
-					if(!this.hasCachedData(appId)){
-						const data = await this.fetchDataProviders(appId);
-						if(data){
-							await this.provideAdditional(appId, data[1]);
-							this.logger.debug(`Caching ${this.identifier} for ${appId}: `, data[1], data[0]);
+					if(!data)
+						this.logger.debug(`Caching no provider/default ${this.identifier} for ${appId}`);
+					else
+						this.logger.debug(`Caching ${this.identifier} for ${appId}: `, data, provider ?? 'default');
 
-							this.cacheData(appId, data[1]);
-							this.dataProviders[appId] = data[0] as any;
-						}
-					}
-					
-					// Provide default data, if any,
-					// or still cache undefined to avoid querying continuously
-					if(!this.hasCachedData(appId)){
-						let defaultData = await this.provideDefault(appId);
-						if(defaultData && !this.isEmpty(defaultData)){
-							this.logger.debug(`Caching ${this.identifier} for ${appId}: `, defaultData, 'default');
+					if(data)
+						await this.provideAdditional(appId, data);
+					this.cacheData(appId, data);
 
-							this.cacheData(appId, defaultData);
-						}
-						else{
-							this.logger.debug(`Caching no provider/default ${this.identifier} for ${appId}`);
+					if(provider)
+						this.dataProviders[appId] = provider as any;
 
-							this.cacheData(appId, null);
-						}
-					}
+					return undefined; // None
 				});
+				if(result === null)
+					return undefined;
 
 				await this.saveCache();
 			}
@@ -392,7 +402,57 @@ export abstract class Module<
 		}
 		catch (e: any){
 			this.handleError(e);
+		}
+	}
+
+	// Retrieves new data then clears cache and replaces it
+	public async refetchDataAsync(appId: number): Promise<Data | undefined>{
+		if(this.excludedApps.includes(appId))
 			return undefined;
+
+		try{
+			// Prevent saving multiple times inside providers
+			let result = await this.state.settings.runInDisabledSaveState(async () => {
+				// Retrieve new data
+				let res = await this.fetchDataNotCached(appId);
+				if(!res){
+					await this.removeCache(appId);
+
+					return null;
+				}
+
+				let [provider, data] = res;
+
+				this.logger.debug(`Clearing cache refetch ${this.identifier} for ${appId}`);
+				
+				// Clear existing data
+				await this.removeCacheRefetch(appId);
+
+				if(!data)
+					this.logger.debug(`Caching no provider/default ${this.identifier} for ${appId}`);
+				else
+					this.logger.debug(`Caching ${this.identifier} for ${appId}: `, data, provider ?? 'default');
+
+				if(data)
+					await this.provideAdditional(appId, data);
+				this.cacheData(appId, data);
+
+				if(provider)
+					this.dataProviders[appId] = provider as any;
+
+				return undefined; // None
+			});
+			if(result === null)
+				return undefined;
+
+			void this.saveCache(); // Do not block
+
+			await this.apply(appId);
+
+			return this.getCachedData(appId);
+		}
+		catch (e: any){
+			this.handleError(e);
 		}
 	}
 

@@ -1,10 +1,10 @@
 import { fetchNoCors } from "@decky/api";
-import type { ID } from "../../Interfaces";
+import type { ID } from "../Interfaces";
 import { RyujinxTitleIdResolver, type RyujinxTitleIdResolverCache, type RyujinxTitleIdResolverConfig } from "./RyujinxTitleIdResolver";
-import Logger from "../../logger";
-import { t } from "../../useTranslations";
-import { toasterToast } from "../../util";
-import type { ResolverCaches } from "../Resolver";
+import Logger from "../logger";
+import { t } from "../useTranslations";
+import { toasterToast } from "../util";
+import type { ResolverCaches } from "../modules/Resolver";
 
 export interface RyujinxSerialResolverConfig extends RyujinxTitleIdResolverConfig{
 	

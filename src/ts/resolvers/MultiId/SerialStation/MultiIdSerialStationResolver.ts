@@ -1,7 +1,7 @@
 import {ID} from "../../../Interfaces";
 import { fetchNoCorsLegacyTimeout } from "../../../util";
-import type { ResolverCache, ResolverConfig } from "../../Resolver";
-import { MultiIdResolver, separator } from "./MultiIdResolver";
+import type { ResolverCache, ResolverConfig } from "../../../modules/Resolver";
+import { MultiIdResolver, separator } from "../MultiIdResolver";
 
 export interface MultiIdSerialStationResolverConfig extends ResolverConfig{
 	
@@ -13,7 +13,13 @@ export interface MultiIdSerialStationResolverCache extends ResolverCache{
 
 // Retrieves multiple title id for a single PlayStation game
 // shadps4_npwr is needed but not used
-export abstract class MultiIdSerialStationResolver<Identifier extends "pcsx2" | "rpcs3" | "shadps4" | "shadps4_npwr"> extends MultiIdResolver<Identifier>{
+export abstract class MultiIdSerialStationResolver<Identifier extends 
+	"pcsx2" |
+	"rpcs3" |
+	"shadps4" | "shadps4_npwr" |
+	"vita3k" | "vita3k_npwr">
+		extends MultiIdResolver<Identifier>{
+
 	get titleIds(): Record<number, string | null>{
 		return this.cache.title_ids;
 	}

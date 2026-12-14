@@ -2,7 +2,7 @@ import {CompatdataData, SteamDeckCompatCategory, SteamTestResult} from "../../..
 import {t} from "../../../useTranslations";
 import { getLaunchCommand, isDolphinGame, isGameCubeId6 } from "../../../shortcuts";
 import Logger from "../../../logger";
-import { separator } from "../../resolvers/MultiId/MultiIdResolver";
+import { separator } from "../../../resolvers/MultiId/MultiIdResolver";
 import type { ProviderConfig } from "../../Provider";
 import { removeBeforeAndIncluding, type WikiSearchResponse } from "../../GamesDBResult";
 import { GameTDBMetadataProvider } from "../../metadata/providers/GameTDBMetadataProvider";

@@ -10,21 +10,23 @@ import {EventBus} from "./events";
 import {SteamAppOverview} from "./SteamTypes";
 import { AchievementsModule } from "./modules/achievements/AchievementsModule";
 import type { Resolver, ResolverIdentifier } from "./modules/Resolver";
-import { GOGMetadataProviderHeroicResolver } from "./modules/resolvers/GOG/GOGMetadataProviderHeroicResolver";
-import { GOGMetadataProviderJunkStoreResolver } from "./modules/resolvers/GOG/GOGMetadataProviderJunkStoreResolver";
-import { GOGMetadataProviderNSLResolver } from "./modules/resolvers/GOG/GOGMetadataProviderNSLResolver";
-import { MultiIdCemuResolver } from "./modules/resolvers/MultiId/MultiIdCemuResolver";
-import { MultiIdDolphinResolver } from "./modules/resolvers/MultiId/MultiIdDolphinResolver";
-import { MultiIdPCSX2Resolver } from "./modules/resolvers/MultiId/MultiIdPCSX2Resolver";
-import { MultiIdRPCS3Resolver } from "./modules/resolvers/MultiId/MultiIdRPCS3Resolver";
-import { RetroAchievementsResolver } from "./modules/resolvers/RetroAchievementsResolver";
-import { MultiIdRPCS3NPWRResolver } from "./modules/resolvers/MultiId/MultiIdRPCS3NPWRResolver";
-import { RyujinxSerialResolver } from "./modules/resolvers/RyujinxSerialResolver";
-import { RyujinxTitleIdResolver } from "./modules/resolvers/RyujinxTitleIdResolver";
-import { XeniaResolver } from "./modules/resolvers/XeniaResolver";
-import { XeniaMarketplaceResolver } from "./modules/resolvers/XeniaMarketplaceResolver";
-import { MultiIdShadPS4Resolver } from "./modules/resolvers/MultiId/MultiIdShadPS4Resolver";
-import { MultiIdShadPS4NPWRResolver } from "./modules/resolvers/MultiId/MultiIdShadPS4NPWRResolver";
+import { GOGMetadataProviderHeroicResolver } from "./resolvers/GOG/GOGMetadataProviderHeroicResolver";
+import { GOGMetadataProviderJunkStoreResolver } from "./resolvers/GOG/GOGMetadataProviderJunkStoreResolver";
+import { GOGMetadataProviderNSLResolver } from "./resolvers/GOG/GOGMetadataProviderNSLResolver";
+import { MultiIdCemuResolver } from "./resolvers/MultiId/MultiIdCemuResolver";
+import { MultiIdDolphinResolver } from "./resolvers/MultiId/MultiIdDolphinResolver";
+import { MultiIdPCSX2Resolver } from "./resolvers/MultiId/SerialStation/MultiIdPCSX2Resolver";
+import { MultiIdRPCS3Resolver } from "./resolvers/MultiId/SerialStation/MultiIdRPCS3Resolver";
+import { RetroAchievementsResolver } from "./resolvers/RetroAchievementsResolver";
+import { MultiIdRPCS3NPWRResolver } from "./resolvers/MultiId/MultiIdRPCS3NPWRResolver";
+import { RyujinxSerialResolver } from "./resolvers/RyujinxSerialResolver";
+import { RyujinxTitleIdResolver } from "./resolvers/RyujinxTitleIdResolver";
+import { XeniaResolver } from "./resolvers/XeniaResolver";
+import { XeniaMarketplaceResolver } from "./resolvers/XeniaMarketplaceResolver";
+import { MultiIdShadPS4Resolver } from "./resolvers/MultiId/SerialStation/MultiIdShadPS4Resolver";
+import { MultiIdShadPS4NPWRResolver } from "./resolvers/MultiId/MultiIdShadPS4NPWRResolver";
+import { MultiIdVita3KResolver } from "./resolvers/MultiId/SerialStation/MultiIdVita3KResolver";
+import { MultiIdVita3KNPWRResolver } from "./resolvers/MultiId/MultiIdVita3KNPWRResolver";
 
 interface GlobalLoadingData
 {
@@ -92,6 +94,8 @@ export interface Resolvers extends Record<ResolverIdentifier, Resolver<any>>{
 	readonly rpcs3_npwr: MultiIdRPCS3NPWRResolver;
 	readonly shadps4: MultiIdShadPS4Resolver;
 	readonly shadps4_npwr: MultiIdShadPS4NPWRResolver;
+	readonly vita3k: MultiIdVita3KResolver;
+	readonly vita3k_npwr: MultiIdVita3KNPWRResolver;
 
 	readonly xenia: XeniaResolver;
 
@@ -333,6 +337,8 @@ export class MetaDeckState implements AsyncMountable
 			rpcs3_npwr: new MultiIdRPCS3NPWRResolver(this),
 			shadps4: new MultiIdShadPS4Resolver(this),
 			shadps4_npwr: new MultiIdShadPS4NPWRResolver(this),
+			vita3k: new MultiIdVita3KResolver(this),
+			vita3k_npwr: new MultiIdVita3KNPWRResolver(this),
 
 			xenia: new XeniaResolver(this),
 			xenia_marketplace: new XeniaMarketplaceResolver(this),

@@ -1,12 +1,12 @@
-import {ResolverCache, ResolverConfig} from "../../Resolver";
-import {getLaunchCommand, isCemuGame, romRegex} from "../../../shortcuts";
-import {getAppDetails, toasterToast} from "../../../util";
+import {ResolverCache, ResolverConfig} from "../../modules/Resolver";
+import {getLaunchCommand, isCemuGame, romRegex} from "../../shortcuts";
+import {getAppDetails, toasterToast} from "../../util";
 import { MultiIdResolver, separator } from "./MultiIdResolver";
 import { call } from "@decky/api";
-import type { ID } from "../../../Interfaces";
-import { t } from "../../../useTranslations";
+import type { ID } from "../../Interfaces";
+import { t } from "../../useTranslations";
 import { MdOutlineTablet } from "react-icons/md";
-import { fetchGameTDBNoCors } from "../../metadata/providers/GameTDBMetadataProvider";
+import { fetchGameTDBNoCors } from "../../modules/metadata/providers/GameTDBMetadataProvider";
 
 export interface MultiIdCemuResolverConfig extends ResolverConfig{
 	

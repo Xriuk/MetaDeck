@@ -5,7 +5,7 @@ import { useMetaDeckState } from "../../../MetaDeckState";
 import { t, getLanguageTitle, getCurrentLanguage, getAutoLanguageOptions, getLanguages } from "../../../useTranslations";
 import type { ProviderConfig, ProviderCache } from "../../Provider";
 import { MetadataProvider } from "../MetadataProvider";
-import { separator } from "../../resolvers/MultiId/MultiIdResolver";
+import { separator } from "../../../resolvers/MultiId/MultiIdResolver";
 import { getLaunchCommand, getShortcutCategories, isCemuGame, isDolphinGame, isGameCubeId6, isRPCS3Game, isRyujinxGame } from "../../../shortcuts";
 import { getAppDetails, toasterToast, waybackMachineGetLatestUrl } from "../../../util";
 import { callable, fetchNoCors } from "@decky/api";

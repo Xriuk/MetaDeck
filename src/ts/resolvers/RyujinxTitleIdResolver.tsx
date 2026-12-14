@@ -1,9 +1,9 @@
-import {Resolver, ResolverCache, ResolverConfig} from "../Resolver";
-import {getLaunchCommand, isRyujinxGame, romRegex} from "../../shortcuts";
-import {getAppDetails, toasterToast} from "../../util";
+import {Resolver, ResolverCache, ResolverConfig} from "../modules/Resolver";
+import {getLaunchCommand, isRyujinxGame, romRegex} from "../shortcuts";
+import {getAppDetails, toasterToast} from "../util";
 import { call } from "@decky/api";
-import type { ID } from "../../Interfaces";
-import { t } from "../../useTranslations";
+import type { ID } from "../Interfaces";
+import { t } from "../useTranslations";
 import { BsNintendoSwitch } from "react-icons/bs";
 
 export interface RyujinxTitleIdResolverConfig extends ResolverConfig{

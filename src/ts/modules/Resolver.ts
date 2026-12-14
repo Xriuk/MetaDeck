@@ -3,24 +3,26 @@ import {AsyncMountable} from "../System";
 import {MetaDeckState} from "../MetaDeckState";
 import {ID} from "../Interfaces";
 import type { ReactNode } from "react";
-import type { MultiIdRPCS3ResolverConfig, MultiIdRPCS3ResolverCache } from "./resolvers/MultiId/MultiIdRPCS3Resolver";
-import type { RetroAchievementsResolverConfig, RetroAchievementsResolverCache } from "./resolvers/RetroAchievementsResolver";
-import type { MultiIdRPCS3NPWRResolverConfig, MultiIdRPCS3NPWRResolverCache } from "./resolvers/MultiId/MultiIdRPCS3NPWRResolver";
-import type { RyujinxSerialResolverConfig, RyujinxSerialResolverCache } from "./resolvers/RyujinxSerialResolver";
-import type { RyujinxTitleIdResolverConfig, RyujinxTitleIdResolverCache } from "./resolvers/RyujinxTitleIdResolver";
-import type { XeniaResolverConfig, XeniaResolverCache } from "./resolvers/XeniaResolver";
-import type { MultiIdCemuResolverConfig, MultiIdCemuResolverCache } from "./resolvers/MultiId/MultiIdCemuResolver";
-import type { MultiIdDolphinResolverConfig, MultiIdDolphinResolverCache } from "./resolvers/MultiId/MultiIdDolphinResolver";
-import type { MultiIdPCSX2ResolverConfig, MultiIdPCSX2ResolverCache } from "./resolvers/MultiId/MultiIdPCSX2Resolver";
-import type { GOGMetadataProviderNSLResolverCache, GOGMetadataProviderNSLResolverConfig } from "./resolvers/GOG/GOGMetadataProviderNSLResolver";
-import type { GOGMetadataProviderJunkStoreResolverCache, GOGMetadataProviderJunkStoreResolverConfig } from "./resolvers/GOG/GOGMetadataProviderJunkStoreResolver";
-import type { GOGMetadataProviderHeroicResolverConfig, GOGMetadataProviderHeroicResolverCache } from "./resolvers/GOG/GOGMetadataProviderHeroicResolver";
+import type { MultiIdRPCS3ResolverConfig, MultiIdRPCS3ResolverCache } from "../resolvers/MultiId/SerialStation/MultiIdRPCS3Resolver";
+import type { RetroAchievementsResolverConfig, RetroAchievementsResolverCache } from "../resolvers/RetroAchievementsResolver";
+import type { MultiIdRPCS3NPWRResolverConfig, MultiIdRPCS3NPWRResolverCache } from "../resolvers/MultiId/MultiIdRPCS3NPWRResolver";
+import type { RyujinxSerialResolverConfig, RyujinxSerialResolverCache } from "../resolvers/RyujinxSerialResolver";
+import type { RyujinxTitleIdResolverConfig, RyujinxTitleIdResolverCache } from "../resolvers/RyujinxTitleIdResolver";
+import type { XeniaResolverConfig, XeniaResolverCache } from "../resolvers/XeniaResolver";
+import type { MultiIdCemuResolverConfig, MultiIdCemuResolverCache } from "../resolvers/MultiId/MultiIdCemuResolver";
+import type { MultiIdDolphinResolverConfig, MultiIdDolphinResolverCache } from "../resolvers/MultiId/MultiIdDolphinResolver";
+import type { MultiIdPCSX2ResolverConfig, MultiIdPCSX2ResolverCache } from "../resolvers/MultiId/SerialStation/MultiIdPCSX2Resolver";
+import type { GOGMetadataProviderNSLResolverCache, GOGMetadataProviderNSLResolverConfig } from "../resolvers/GOG/GOGMetadataProviderNSLResolver";
+import type { GOGMetadataProviderJunkStoreResolverCache, GOGMetadataProviderJunkStoreResolverConfig } from "../resolvers/GOG/GOGMetadataProviderJunkStoreResolver";
+import type { GOGMetadataProviderHeroicResolverConfig, GOGMetadataProviderHeroicResolverCache } from "../resolvers/GOG/GOGMetadataProviderHeroicResolver";
 import type { Provider } from "./Provider";
 import { merge } from "lodash-es";
 import { Settings } from "../settings";
-import type { XeniaMarketplaceResolverCache, XeniaMarketplaceResolverConfig } from "./resolvers/XeniaMarketplaceResolver";
-import type { MultiIdShadPS4ResolverCache, MultiIdShadPS4ResolverConfig } from "./resolvers/MultiId/MultiIdShadPS4Resolver";
-import type { MultiIdShadPS4NPWRResolverCache, MultiIdShadPS4NPWRResolverConfig } from "./resolvers/MultiId/MultiIdShadPS4NPWRResolver";
+import type { XeniaMarketplaceResolverCache, XeniaMarketplaceResolverConfig } from "../resolvers/XeniaMarketplaceResolver";
+import type { MultiIdShadPS4ResolverCache, MultiIdShadPS4ResolverConfig } from "../resolvers/MultiId/SerialStation/MultiIdShadPS4Resolver";
+import type { MultiIdShadPS4NPWRResolverCache, MultiIdShadPS4NPWRResolverConfig } from "../resolvers/MultiId/MultiIdShadPS4NPWRResolver";
+import type { MultiIdVita3KResolverCache, MultiIdVita3KResolverConfig } from "../resolvers/MultiId/SerialStation/MultiIdVita3KResolver";
+import type { MultiIdVita3KNPWRResolverCache, MultiIdVita3KNPWRResolverConfig } from "../resolvers/MultiId/MultiIdVita3KNPWRResolver";
 
 export interface ResolverConfig{
 	
@@ -38,6 +40,8 @@ export interface ResolverConfigs{
 	rpcs3_npwr: MultiIdRPCS3NPWRResolverConfig;
 	shadps4: MultiIdShadPS4ResolverConfig;
 	shadps4_npwr: MultiIdShadPS4NPWRResolverConfig;
+	vita3k: MultiIdVita3KResolverConfig;
+	vita3k_npwr: MultiIdVita3KNPWRResolverConfig;
 
 	xenia: XeniaResolverConfig;
 	xenia_marketplace: XeniaMarketplaceResolverConfig;
@@ -60,6 +64,8 @@ export interface ResolverCaches{
 	rpcs3_npwr: MultiIdRPCS3NPWRResolverCache;
 	shadps4: MultiIdShadPS4ResolverCache;
 	shadps4_npwr: MultiIdShadPS4NPWRResolverCache;
+	vita3k: MultiIdVita3KResolverCache;
+	vita3k_npwr: MultiIdVita3KNPWRResolverCache;
 
 	xenia: XeniaResolverCache; // Shares cache
 	xenia_marketplace: XeniaMarketplaceResolverCache;

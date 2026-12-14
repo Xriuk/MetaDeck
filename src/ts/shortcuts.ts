@@ -7,6 +7,8 @@ export const romRegex = /(\/([^\/"])+)+(?!\.AppImage)(\.zip|\.7z|\.iso|\.bin|\.c
 
 export const scriptRegex = /(\/([^\/"])+)+(\.sh)/;
 
+export const vita3KTitleIdRegex = /"([A-Z]{4}[0-9]{5})"/;
+
 
 export function getExe(details: SteamAppDetails){
 	let replacedExe = details.strShortcutExe.replace(/['"]+/g, "");
@@ -44,7 +46,7 @@ export async function getShortcutCategories(launchCommand: string){
 }
 
 export function isEmulatedGame(launchCommand: string){
-	return romRegex.test(launchCommand);
+	return romRegex.test(launchCommand) || isVita3KGame(launchCommand);
 }
 
 // Cache by path, because scripts are limited in number, no need to check the same file multiple times
@@ -173,7 +175,7 @@ export function isPPSSPPGame(launchCommand: string)
 
 export function isVita3KGame(launchCommand: string)
 {
-	return isEmulatedGame(launchCommand) && launchCommand.includes("/vita3k.sh");
+	return launchCommand.includes("/Vita3K") && vita3KTitleIdRegex.test(launchCommand);
 }
 
 export function isDolphinGame(launchCommand: string)
