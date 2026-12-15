@@ -86,7 +86,7 @@ export function distanceWithLimit(limit: number, str: string, arr: string[]): st
 export function imageData(url: string): Promise<string>{
 	return new Promise<string>((resolve, reject) => {
 		let img = new Image();
-		img.crossOrigin = 'Anonymous';
+		img.crossOrigin = 'anonymous';
 		img.onload = () => {
 			// 1. Create off-screen canvas and context
 			const canvas = document.createElement('canvas');
@@ -110,7 +110,7 @@ export function imageData(url: string): Promise<string>{
 export function grayScaleIcon(iconOrUrl: string): Promise<string>{
 	return new Promise<string>((resolve, reject) => {
 		let img = new Image();
-		img.crossOrigin = 'Anonymous';
+		img.crossOrigin = 'anonymous';
 		img.onload = () => {
 			// 1. Create off-screen canvas and context
 			const canvas = document.createElement('canvas');
@@ -262,6 +262,18 @@ export async function copyToClipboard(text: string): Promise<void> {
     }
 }
 
-export function waybackMachineGetLatestUrl(url: string): Promise<string>{
-	return Promise.resolve(`https://web.archive.org/web/${new Date().toISOString().split('.')[0].replace(/[^0-9]/g, '')}id_/${url}`);
+export async function waybackMachineGetLatestUrl(url: string): Promise<string>{
+	// Last resort
+	let def = `https://web.archive.org/web/${new Date().toISOString().split('.')[0].replace(/[^0-9]/g, '')}id_/${url}`;
+
+	// Check latest available version (excludes http errors)
+	let response = await fetch(`https://archive.org/wayback/available?url=${url}`);
+	if(!response.ok)
+		return def;
+	else{
+		return ((await response.json()) as { archived_snapshots?: { closest?: { url: string; }; }; }).archived_snapshots?.closest?.url
+			.replace(/web\.archive\.org\/web\/([0-9]+)/, "web.archive.org/web/$1id_")
+			.replace("http://", "https://")
+		?? def;
+	}
 }

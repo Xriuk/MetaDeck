@@ -32,6 +32,10 @@ export class SteamMetadataProvider extends FuzzySearchMetadataProvider<"steam">{
 
 	languages: Partial<Record<Language, string>> = {};
 
+	override get enabled(){
+		return false;
+	}
+
 	get language(): string{
 		return this.config.language
 			?? this.getDefaultLanguage();
@@ -67,6 +71,7 @@ export class SteamMetadataProvider extends FuzzySearchMetadataProvider<"steam">{
 			toasterToast(t("initError"), this);
 
 			this.logger.error("Error while retrieving language list");
+			return;
 		}
 
 		// Languages table data (cannot parse just rows as it is invalid HTML)

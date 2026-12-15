@@ -45,6 +45,8 @@ import { TitleDbMetadataProvider, type TitleDbMetadataProviderCache, type TitleD
 import type { ProviderIdentifier } from "../Provider";
 import { DBoxMetadataProvider, type DBoxMetadataProviderCache, type DBoxMetadataProviderConfig } from "./providers/DBoxMetadataProvider";
 import { SerialStationMetadataProvider, type SerialStationMetadataProviderCache, type SerialStationMetadataProviderConfig } from "./providers/SerialStationMetadataProvider";
+import { FlathubMetadataProvider, type FlathubMetadataProviderCache, type FlathubMetadataProviderConfig } from "./providers/FlathubMetadataProvider";
+import { EmulationGeneralWikiMetadataProvider, type EmulationGeneralWikiMetadataProviderCache, type EmulationGeneralWikiMetadataProviderConfig } from "./providers/EmulationGeneralWikiMetadataProvider";
 
 export interface MetadataConfig extends ModuleConfig<MetadataProviderConfigs>{
 	type_override: boolean,
@@ -73,6 +75,8 @@ export interface MetadataProviderConfigs{
 	titledb: TitleDbMetadataProviderConfig;
 	dbox: DBoxMetadataProviderConfig;
 	serialstation: SerialStationMetadataProviderConfig;
+	flathub: FlathubMetadataProviderConfig;
+	emulationgeneralwiki: EmulationGeneralWikiMetadataProviderConfig;
 }
 
 export interface MetadataProviderCaches{
@@ -85,6 +89,8 @@ export interface MetadataProviderCaches{
 	titledb: TitleDbMetadataProviderCache;
 	dbox: DBoxMetadataProviderCache;
 	serialstation: SerialStationMetadataProviderCache;
+	flathub: FlathubMetadataProviderCache;
+	emulationgeneralwiki: EmulationGeneralWikiMetadataProviderCache;
 }
 
 export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
@@ -94,14 +100,21 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 	logger = new Logger(this.identifier);
 
 	providers: MetadataProvider<any>[] = [
+		// Id-based (localized)
 		new DBoxMetadataProvider(this),
 		new SerialStationMetadataProvider(this),
 		new TitleDbMetadataProvider(this),
 		new GameTDBMetadataProvider(this),
-		new GOGMetadataProvider(this),
+		new FlathubMetadataProvider(this),
+		// Id-based (english)
+		new GOGMetadataProvider(this), // Can resolve to Steam if finds id
+		new EmulationGeneralWikiMetadataProvider(this),
+		// Id-based/Fuzzy search (localized)
 		new SteamMetadataProvider(this),
-		new LizardByteGameDBMetadataProvider(this),
+		// Fuzzy search (english)
+		new LizardByteGameDBMetadataProvider(this), // Can resolve to Steam if finds id
 		new RAWGMetadataProvider(this),
+		// Id-based (fallback)
 		new RetroAchievementsMetadataProvider(this)
 	];
 
@@ -941,7 +954,7 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 		if(!details)
 			return undefined;
 		const launchCommand = getLaunchCommand(details);
-		const cats: (StoreCategory | CustomStoreCategory)[] = await getShortcutCategories(launchCommand);
+		const cats: (StoreCategory | CustomStoreCategory)[] = getShortcutCategories(launchCommand);
 
 		return {
 			title: details.strDisplayName,

@@ -51,7 +51,6 @@ export class Settings
 				excluded_apps: [],
 				providers_overrides: {},
 				providers: {
-					// Id-based (localized)
 					dbox: {
 						enabled: true,
 						excluded_apps: [],
@@ -104,8 +103,7 @@ export class Settings
 							}
 						}
 					},
-					// Id-based (english)
-					gog: { // Can resolve to Steam if finds id
+					gog: {
 						enabled: true,
 						language: null,
 						excluded_apps: [],
@@ -121,7 +119,6 @@ export class Settings
 							}
 						}
 					},
-					// Id-based/Fuzzy search (localized)
 					steam: {
 						enabled: true,
 						fuzziness: 5,
@@ -130,8 +127,7 @@ export class Settings
 						excluded_apps: [],
 						resolvers: {}
 					},
-					// Fuzzy search (english)
-					lizardbyte: { // Can resolve to Steam if finds id
+					lizardbyte: {
 						enabled: true,
 						fuzziness: 5,
 						excluded_apps: [],
@@ -146,8 +142,22 @@ export class Settings
 						overrides: {},
 						resolvers: {}
 					},
-					// Id-based (fallback)
 					ra: {
+						enabled: true,
+						excluded_apps: [],
+						resolvers: {}
+					},
+					flathub: {
+						enabled: true,
+						excluded_apps: [],
+						language: null,
+						resolvers: {
+							flatpak: {
+								enabled: true
+							}
+						}
+					},
+					emulationgeneralwiki: {
 						enabled: true,
 						excluded_apps: [],
 						resolvers: {}
@@ -157,13 +167,13 @@ export class Settings
 			compatdata: {
 				enabled: true,
 				verified: true,
+				hide_unknown: false,
 				notes: true,
 				test_results: true,
 				date: true,
 				excluded_apps: [],
 				providers_overrides: {},
 				providers: {
-					// Id-based
 					pcsx2: {
 						enabled: true,
 						excluded_apps: [],
@@ -209,7 +219,6 @@ export class Settings
 							}
 						}
 					},
-					// Id-based, fallback to fuzzy search
 					dolphin: {
 						enabled: true,
 						fuzziness: 5,
@@ -221,7 +230,6 @@ export class Settings
 							}
 						}
 					},
-					// Fuzzy search
 					cemu: {
 						enabled: true,
 						fuzziness: 5,
@@ -392,7 +400,8 @@ export class Settings
 			ryujinx_serial: {},
 			gog_nsl: {},
 			gog_junk: {},
-			gog_heroic: {}
+			gog_heroic: {},
+			flatpak: {}
 		}
 	};
 
@@ -411,7 +420,9 @@ export class Settings
 					ra: {},
 					titledb: {},
 					dbox: {},
-					serialstation: {}
+					serialstation: {},
+					flathub: {},
+					emulationgeneralwiki: {}
 				}
 			},
 			compatdata: {
@@ -506,7 +517,8 @@ export class Settings
 			},
 			ra: {
 				hashes: {}
-			}
+			},
+			flatpak: {}
 		}
 	};
 

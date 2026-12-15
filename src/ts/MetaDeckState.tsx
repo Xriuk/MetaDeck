@@ -27,6 +27,8 @@ import { MultiIdShadPS4Resolver } from "./resolvers/MultiId/SerialStation/MultiI
 import { MultiIdShadPS4NPWRResolver } from "./resolvers/MultiId/MultiIdShadPS4NPWRResolver";
 import { MultiIdVita3KResolver } from "./resolvers/MultiId/SerialStation/MultiIdVita3KResolver";
 import { MultiIdVita3KNPWRResolver } from "./resolvers/MultiId/MultiIdVita3KNPWRResolver";
+import { FlatpakResolver } from "./resolvers/FlatpakResolver";
+import { findModuleExport } from "@decky/ui";
 
 interface GlobalLoadingData
 {
@@ -107,6 +109,8 @@ export interface Resolvers extends Record<ResolverIdentifier, Resolver<any>>{
 	readonly gog_nsl: GOGMetadataProviderNSLResolver;
 	readonly gog_junk: GOGMetadataProviderJunkStoreResolver;
 	readonly gog_heroic: GOGMetadataProviderHeroicResolver;
+
+	readonly flatpak: FlatpakResolver;
 }
 
 export interface MetaDeckStateContext
@@ -297,9 +301,36 @@ class ModuleLoadingDataImpl implements ModuleLoadingData
 	}
 }
 
+export type CacheEvent = {
+	type: "added" | "removed" | "updated" | "observerResultsUpdated";
+	query: {
+		queryKey: any[];
+		state: {
+			data?: any;
+			dataUpdateCount: number;
+			dataUpdatedAt: number; // Date.getTime()
 
-export class MetaDeckState implements AsyncMountable
-{
+			error: Error | null;
+			errorUpdateCount: number;
+			errorUpdatedAt: number; // Date.getTime()
+
+			fetchFailureCount: 0;
+			fetchFailureReason: Error | null;
+			fetchMeta: null;
+			fetchStatus: "idle";
+
+			isInvalidated: boolean;
+			status: "success" | "error";
+		};
+	};
+	action: {
+		data?: any;
+		dataUpdatedAt: number; // Date.getTime()
+		type: "success" | "error";
+	}
+};
+
+export class MetaDeckState implements AsyncMountable{
 	private readonly _loadingData: GlobalLoadingData = new GlobalLoadingDataImpl(this)
 
 	private readonly _settings: Settings;
@@ -314,6 +345,13 @@ export class MetaDeckState implements AsyncMountable
 		this._eventBus = eventBus;
 		this._mounts = mounts;
 		const module = this;
+		
+		module.queryCache = findModuleExport(mProp => (
+			typeof mProp === 'object' &&
+			typeof mProp.getQueryCache === 'function'
+		));
+		console.log("Cache", module.queryCache);
+
 		this.mounts.addMount({
 			mount(){
 				window.MetaDeck = self.state;
@@ -350,7 +388,9 @@ export class MetaDeckState implements AsyncMountable
 
 			gog_nsl: new GOGMetadataProviderNSLResolver("metadata", this),
 			gog_junk: new GOGMetadataProviderJunkStoreResolver("metadata", this),
-			gog_heroic: new GOGMetadataProviderHeroicResolver("metadata", this)
+			gog_heroic: new GOGMetadataProviderHeroicResolver("metadata", this),
+
+			flatpak: new FlatpakResolver(this)
 		};
 		this.mounts.addMount(this);
 		for (let key of Object.keys(this.modules)){
@@ -358,6 +398,18 @@ export class MetaDeckState implements AsyncMountable
 		}
 	}
 
+
+	public queryCache!: {
+		getQueryCache(): {
+			findAll(options: { predicate: (query: CacheEvent['query']) => boolean; }): CacheEvent['query'][];
+			subscribe(callback: (event: CacheEvent) => void): () => void; // Returns function to call to unsubscribe
+			notify(event: CacheEvent): void;
+		};
+		invalidateQueries(params: {
+			queryKey: any[];
+			exact?: boolean;
+		}): any;
+	}
 
 	get state(): MetaDeckStateContext
 	{

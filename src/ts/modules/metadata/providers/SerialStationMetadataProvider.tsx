@@ -59,6 +59,10 @@ export class SerialStationMetadataProvider extends MetadataProvider<'serialstati
 
 	private languages: string[] = [];
 
+	override get enabled(){
+		return false;
+	}
+
 	get language(): string{
 		return this.config.language
 			?? this.getDefaultLanguage();
@@ -240,7 +244,7 @@ export class SerialStationMetadataProvider extends MetadataProvider<'serialstati
 			return undefined;
 
 		const launchCommand = getLaunchCommand(details);
-		const defaultCats = await getShortcutCategories(launchCommand);
+		const defaultCats = getShortcutCategories(launchCommand);
 		defaultCats.push(StoreCategory.SinglePlayer, StoreCategory.FullController);
 
 		let platform = await this.getPlatform(appId);

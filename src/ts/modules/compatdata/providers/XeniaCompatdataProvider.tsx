@@ -12,6 +12,9 @@ type XeniaCompatData = {
 	title: string;
 	updated: string; // ISO datetime
 	state: "Playable" | "Gameplay" | "Loads" | "Unplayable";
+	labels: {
+		others?: string[]; // https://github.com/xenia-canary/game-compatibility/labels
+	}
 };
 
 export interface XeniaCompatdataProviderConfig extends ProviderConfig<'xenia'>{
@@ -47,18 +50,22 @@ export class XeniaCompatdataProvider extends CompatdataProvider<any>{
 
 	async provide(appId: number): Promise<CompatdataData | undefined>{
 		const titleId = (await this.resolve(appId))?.toString().toUpperCase();
-		if(!titleId || !this.compatData[titleId])
+		if(!titleId)
+			return undefined;
+
+		let compatResult = this.compatData[titleId];
+		if(!compatResult)
 			return undefined;
 
 		let result: CompatdataData = {
-			title: this.compatData[titleId].title,
+			title: compatResult.title,
 			id: titleId,
 
-			date: this.compatData[titleId].updated,
+			date: compatResult.updated,
 
 			deck_compat_category:
-				this.compatData[titleId].state === "Playable" ? SteamDeckCompatCategory.VERIFIED :
-				this.compatData[titleId].state === "Gameplay" ? SteamDeckCompatCategory.PLAYABLE :
+				compatResult.state === "Playable" ? SteamDeckCompatCategory.VERIFIED :
+				compatResult.state === "Gameplay" ? SteamDeckCompatCategory.PLAYABLE :
 				SteamDeckCompatCategory.UNSUPPORTED,
 
 			deck_test_results: [],
@@ -80,6 +87,7 @@ export class XeniaCompatdataProvider extends CompatdataProvider<any>{
 			[result.machine_test_results!, "SteamMachine" as string],
 			[result.frame_test_results!, "SteamFrame" as string]
 		] as const;
+		const deckMachineAndOS = deckAndMachine.concat([[result.os_test_results!, "SteamOS"] as const]);
 
 		// The glyphs do match
 		// Controller works by default
@@ -93,12 +101,25 @@ export class XeniaCompatdataProvider extends CompatdataProvider<any>{
 				test_result: SteamTestResult.Verified
 			});
 		});
-		deckMachineAndFrame.forEach(([results, cat]) => {
-			results.push({
-				test_loc_token: `#${cat}_TestResult_DefaultControllerConfigFullyFunctional`,
-				test_result: SteamTestResult.Verified
+
+		// Controller works if we have no issues
+		if(!compatResult.labels?.others?.includes("xam-input-problems")){
+			deckMachineAndFrame.forEach(([results, cat]) => {
+				results.push({
+					test_loc_token: `#${cat}_TestResult_DefaultControllerConfigFullyFunctional`,
+					test_result: SteamTestResult.Verified
+				});
 			});
-		});
+		}
+		else{
+			deckMachineAndOS.concat([[result.frame_test_results!, "SteamFrame"] as const])
+				.forEach(([results, cat]) => {
+					results.push({
+						test_loc_token: `#${cat}_TestResult_DefaultControllerConfigNotFullyFunctional`,
+						test_result: SteamTestResult.Playable
+					});
+				});
+		}
 
 		// Default configuration works fine for playable games (we cannot assume for the Frame here, especially since Xenia runs under Proton)
 		if(result.deck_compat_category === SteamDeckCompatCategory.VERIFIED){
@@ -109,6 +130,24 @@ export class XeniaCompatdataProvider extends CompatdataProvider<any>{
 						test_result: SteamTestResult.Verified
 					}
 				);
+			});
+		}
+
+		// Check minor issues
+		if(compatResult.labels?.others?.includes("gpu-shader-errors")){
+			deckMachineAndOS.forEach(([results, cat]) => {
+				results.push({
+					test_loc_token: `#${cat}_TestResult_DisplayOutputHasNonblockingIssues`,
+					test_result: SteamTestResult.Playable
+				});
+			});
+		}
+		if(compatResult.labels?.others?.includes("apu-slow")){
+			deckMachineAndOS.forEach(([results, cat]) => {
+				results.push({
+					test_loc_token: `#${cat}_TestResult_AudioOutputHasNonblockingIssues`,
+					test_result: SteamTestResult.Playable
+				});
 			});
 		}
 

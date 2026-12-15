@@ -8,6 +8,7 @@ import { DialogControlsSection, Field, IconsModule } from "@decky/ui";
 import { Markdown } from "./markdown";
 import { t } from "./useTranslations";
 import React from "react";
+import type { GameFrameRateDevices } from "./modules/compatdata/CompatdataModule";
 
 IconsModule
 
@@ -45,6 +46,14 @@ export interface CompatdataData extends EntryData{
 	machine_test_results?: SteamAppDetails['vecSteamMachineCompatTestResults'];
 	os_test_results?: SteamAppDetails['vecSteamOSCompatTestResults'];
 	frame_test_results?: SteamAppDetails['vecSteamFrameCompatTestResults'];
+
+	deck_frame_rates?: Partial<Record<GameFrameRateDevices, {
+		days?: number;
+		count?: number;
+		average?: number; // FPS
+		histogram?: Record<number, number>; // FPS: percentage users
+		last_updated?: string; // ISO datetime: Date when laste tested/updated, if available
+	}>>;
 }
 
 export interface AchievementsData extends EntryData{

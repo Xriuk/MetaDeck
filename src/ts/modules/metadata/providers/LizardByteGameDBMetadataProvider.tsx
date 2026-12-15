@@ -25,6 +25,10 @@ export class LizardByteGameDBMetadataProvider extends FuzzySearchMetadataProvide
 
 	logger = new Logger(this.identifier);
 
+	override get enabled(){
+		return false;
+	}
+
 	// DEV: maybe cache buckets?
 	private _missingBucketsCache = new Set<string>();
 	

@@ -39,6 +39,10 @@ export class TitleDbMetadataProvider extends MetadataProvider<'titledb'>{
 
 	private languages: string[] = [];
 
+	override get enabled(){
+		return false;
+	}
+
 	get language(): string{
 		return this.config.language
 			?? this.getDefaultLanguage();

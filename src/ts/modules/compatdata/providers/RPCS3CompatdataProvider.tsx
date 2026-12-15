@@ -67,20 +67,21 @@ export class RPCS3CompatdataProvider extends CompatdataProvider<"rpcs3">{
 				date?: string;
 			}>;
 		} = await response.json();
-		if(!data.results?.[titleId])
+		let dataResult = data.results?.[titleId];
+		if(!dataResult)
 			return undefined;
 
-		this.logger.debug("Compat data", appId, data.results[titleId]);
+		this.logger.debug("Compat data", appId, dataResult);
 
 		let result: CompatdataData = {
-			title: data.results[titleId].title,
+			title: dataResult.title,
 			id: titleId,
 
-			date: data.results[titleId]?.date ? new Date(data.results[titleId].date).toISOString() : undefined,
+			date: dataResult?.date ? new Date(dataResult.date).toISOString() : undefined,
 
 			deck_compat_category:
-				data.results[titleId].status === "Playable" ? SteamDeckCompatCategory.VERIFIED :
-				data.results[titleId].status === "Ingame" ? SteamDeckCompatCategory.PLAYABLE :
+				dataResult.status === "Playable" ? SteamDeckCompatCategory.VERIFIED :
+				dataResult.status === "Ingame" ? SteamDeckCompatCategory.PLAYABLE :
 				SteamDeckCompatCategory.UNSUPPORTED,
 
 			deck_test_results: [],

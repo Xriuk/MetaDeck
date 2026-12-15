@@ -54,6 +54,10 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 
 	private languages: string[] = [];
 
+	override get enabled(){
+		return false;
+	}
+
 	private _steamProvider?: SteamMetadataProvider;
 	get steamProvider(): SteamMetadataProvider{
 		if(!this._steamProvider){
@@ -112,6 +116,7 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 			toasterToast(t("initError"), this);
 
 			this.logger.error("Error while retrieving language list");
+			return;
 		}
 
 		// Language menu at the bottom of the pages
@@ -163,7 +168,7 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 				if (response.ok){
 					const result: GamesDBResult = await response.json();
 
-					const cats = await getShortcutCategories(getLaunchCommand(details));
+					const cats = getShortcutCategories(getLaunchCommand(details));
 
 					// If we have a steam id we query that first to get more accurate results
 					if(result.game.releases.some(r => r.platform_id === "steam") && this.steamProvider.enabled){
@@ -208,7 +213,7 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 				if (response.ok){
 					const result: GOGStoreAPIEntry = await response.json();
 
-					const cats = await getShortcutCategories(getLaunchCommand(details));
+					const cats = getShortcutCategories(getLaunchCommand(details));
 
 					if (result._embedded?.features?.some(f => f.id === "multi"))
 						cats.push(StoreCategory.MultiPlayer);

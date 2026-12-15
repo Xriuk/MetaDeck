@@ -109,7 +109,7 @@ export abstract class FuzzySearchMetadataProvider<Identifier extends "steam" | "
 
 		const game = games[0];
 		if (game){
-			game.store_categories = (game.store_categories ?? []).concat(await getShortcutCategories(getLaunchCommand(details)));
+			game.store_categories = (game.store_categories ?? []).concat(getShortcutCategories(getLaunchCommand(details)));
 
 			await this.enrichMetadataForGame(appId, game);
 		}

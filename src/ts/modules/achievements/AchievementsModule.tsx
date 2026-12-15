@@ -8,7 +8,7 @@ import type { AchievementsProvider } from "./AchievementsProvider";
 import { afterPatch, beforePatch, callOriginal, DialogControlsSection, Field, findModuleExport, replacePatch, Toggle, type Patch } from "@decky/ui";
 import type { AllAchievements, AppData, GlobalAchievements, Hook, SteamAppDetails, SteamAppOverview } from "../../SteamTypes";
 import { grayScaleIcon, stateTransaction } from "../../util";
-import { useMetaDeckState } from "../../MetaDeckState";
+import { useMetaDeckState, type CacheEvent } from "../../MetaDeckState";
 import { useState } from "react";
 import React from "react";
 import { RetroAchievementsAchievementsProvider, type RetroAchievementsAchievementsProviderCache, type RetroAchievementsAchievementsProviderConfig } from "./providers/RetroAchievementsAchievementsProvider";
@@ -175,35 +175,6 @@ type GetUserAchievementsType = {
 	}[];
 };
 
-type CacheEvent = {
-	type: "added" | "removed" | "updated" | "observerResultsUpdated";
-	query: {
-		queryKey: any[];
-		state: {
-			data?: any;
-			dataUpdateCount: number;
-			dataUpdatedAt: number; // Date.getTime()
-
-			error: Error | null;
-			errorUpdateCount: number;
-			errorUpdatedAt: number; // Date.getTime()
-
-			fetchFailureCount: 0;
-			fetchFailureReason: Error | null;
-			fetchMeta: null;
-			fetchStatus: "idle";
-
-			isInvalidated: boolean;
-			status: "success" | "error";
-		};
-	};
-	action: {
-		data?: any;
-		dataUpdatedAt: number; // Date.getTime()
-		type: "success" | "error";
-	}
-};
-
 type AchievementsSchemaType = {
 	appid: number;
 	groups: {
@@ -262,18 +233,6 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 
 	logger: Logger = new Logger(this.identifier);
 
-	private queryCache!: {
-		getQueryCache(): {
-			findAll(options: { predicate: (query: CacheEvent['query']) => boolean; }): CacheEvent['query'][];
-			subscribe(callback: (event: CacheEvent) => void): () => void; // Returns function to call to unsubscribe
-			notify(event: CacheEvent): void;
-		};
-		invalidateQueries(params: {
-			queryKey: any[];
-			exact?: boolean;
-		}): any;
-	}
-
 	providers: AchievementsProvider<any>[] = [
 		new RetroAchievementsAchievementsProvider(this),
 		new RPCS3AchievementsProvider(this),
@@ -283,24 +242,28 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 		new GOGAchievementsProvider(this)
 	];
 
+	override get enabled(){
+		return false;
+	}
+
 	override async removeCache(appId: number): Promise<void> {
 		let dlcs = this.data[appId]?.dlcs?.length ?? 0;
 
 		await super.removeCache(appId);
 
 		// Remove achievements cache
-		this.queryCache.invalidateQueries({
+		this.state.queryCache.invalidateQueries({
 			queryKey: ["achievements", appId]
 		});
 
 		// Remove info cache for base game + dlcs
-		this.queryCache.invalidateQueries({
+		this.state.queryCache.invalidateQueries({
 			queryKey: ["StoreItem", "app_" + appId]
 		});
 		for(let i = 0; i < dlcs; i++){
 			let id = this.packAppAndDlcIds(appId, i);
 
-			this.queryCache.invalidateQueries({
+			this.state.queryCache.invalidateQueries({
 				queryKey: ["StoreItem", "app_" + id]
 			});
 
@@ -343,7 +306,7 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 		}
 
 		// Clear only progress
-		this.queryCache.invalidateQueries({
+		this.state.queryCache.invalidateQueries({
 			queryKey: ["achievements", appId, "user_achievements"],
 			exact: true
 		});
@@ -606,14 +569,8 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 			}
 		});
 
-		// Support for achievement sets (now in beta)
+		// Support for achievement sets
 		// DEV: need to reset Steam query cache in resetCache
-		module.queryCache = findModuleExport((mProp) => (
-			typeof mProp === 'object' &&
-			typeof mProp.getQueryCache === 'function'
-		));
-		(window as any).queryCache = module.queryCache;
-		console.log("Cache", module.queryCache);
 		const PlayerModule = findModuleExport((mProp) => (
 			typeof mProp === 'object' &&
 			typeof mProp.GetGameAchievements === 'function'
@@ -624,365 +581,359 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 			typeof mProp.LoadAppInfoBatchFromLocalCache === 'function'
 		));
 		console.log("AppInfo", AppInfo, AppInfo.__proto__);
-		if(PlayerModule && module.queryCache && PlayerModule.GetGameAchievements &&
-			PlayerModule.GetGlobalAchievementPercentages &&
-			PlayerModule.GetUserAchievements && AppInfo){
+		
+		// DEV: maybe move all patches to getQueryCache?
 
-			// DEV: maybe move all patches to getQueryCache?
+		// Retrieve achievements
+		async function fetchGameAchievements(appId: number, ret: Promise<any>): Promise<any>{
+			let data = await module.fetchDataAsync(appId);
 
-			// Retrieve achievements
-			async function fetchGameAchievements(appId: number, ret: Promise<any>): Promise<any>{
-				let data = await module.fetchDataAsync(appId);
+			module.logger.debug("GetGameAchievements data", data);
 
-				module.logger.debug("GetGameAchievements data", data);
+			let i = 0;
+			let j = 0;
+			let result: GetGameAchievementsType = {
+				achievements: [],
+				schema_version: 0,
+				groups: [],
+				schema_hash: 0
+			};
 
-				let i = 0;
-				let j = 0;
-				let result: GetGameAchievementsType = {
-					achievements: [],
-					schema_version: 0,
-					groups: [],
-					schema_hash: 0
-				};
+			if(data?.groups){
+				for(let group of data.groups){
+					let groupId = i++;
 
-				if(data?.groups){
-					for(let group of data.groups){
-						let groupId = i++;
+					if(groupId !== 0){
+						result.groups.push({
+							groupid: groupId,
+							localized_name: group.name,
+							dlcappid: (group.dlc != null && data.dlcs?.[group.dlc]) ?
+								module.packAppAndDlcIds(appId, group.dlc) :
+								0,
+							archived: false,
+							developeronly: false,
+							order: groupId,
+							ispublic: true,
+							total_achievements: group.achievements.length,
+							completion_achievements: group.achievements.length
+						});
+					}
 
-						if(groupId !== 0){
-							result.groups.push({
-								groupid: groupId,
-								localized_name: group.name,
-								dlcappid: (group.dlc != null && data.dlcs?.[group.dlc]) ?
-									module.packAppAndDlcIds(appId, group.dlc) :
-									0,
-								archived: false,
-								developeronly: false,
-								order: groupId,
-								ispublic: true,
-								total_achievements: group.achievements.length,
-								completion_achievements: group.achievements.length
-							});
-						}
-
-						for(let achievement of group.achievements){
-							result.achievements.push({
-								internal_name: achievement.strID,
-								localized_name: achievement.strName,
-								localized_desc: achievement.strDescription,
-								icon: achievement.strImage,
-								icon_gray: achievement.strImageLocked
-									?? (achievement.strImage ? await grayScaleIcon(achievement.strImage) : achievement.strImage),
-								hidden: achievement.bHidden,
-								player_percent_unlocked: achievement.flAchieved.toString(),
-								internal_key: j++,
-								max_progress_int: achievement.flMaxProgress,
-								min_progress_int: achievement.flMinProgress,
-								groupid: groupId === 0 ? undefined : groupId,
-								archived: achievement.achievable === false,
-								progress_type: 0, // ???
-								max_progress_float: achievement.flMaxProgress,
-								min_progress_float: achievement.flMinProgress
-							});
-						}
+					for(let achievement of group.achievements){
+						result.achievements.push({
+							internal_name: achievement.strID,
+							localized_name: achievement.strName,
+							localized_desc: achievement.strDescription,
+							icon: achievement.strImage,
+							icon_gray: achievement.strImageLocked
+								?? (achievement.strImage ? await grayScaleIcon(achievement.strImage) : achievement.strImage),
+							hidden: achievement.bHidden,
+							player_percent_unlocked: achievement.flAchieved.toString(),
+							internal_key: j++,
+							max_progress_int: achievement.flMaxProgress,
+							min_progress_int: achievement.flMinProgress,
+							groupid: groupId === 0 ? undefined : groupId,
+							archived: achievement.achievable === false,
+							progress_type: 0, // ???
+							max_progress_float: achievement.flMaxProgress,
+							min_progress_float: achievement.flMinProgress
+						});
 					}
 				}
-
-				module.logger.debug("GetGameAchievements result", result);
-
-				// Await promise to retrieve message class and message type, and re-create it with a new body
-				let response = await ret;
-				let newResponse = response.__proto__.constructor.InitFromObject(response.Body().__proto__.constructor, result);
-				newResponse.Hdr().set_eresult(1);
-
-				// Something is editing the cache outside of events,
-				// so we cannot track it and we attempt to fix it whenever we can
-				module.fixAchievementIcons();
-
-				return newResponse;
 			}
-			mounts.addPatchMount({
-				patch(): Patch{
-					return afterPatch(PlayerModule, "GetGameAchievements", function(args: any[], ret: Promise<any>){
-						let appId = args[1]?.appid;
+
+			module.logger.debug("GetGameAchievements result", result);
+
+			// Await promise to retrieve message class and message type, and re-create it with a new body
+			let response = await ret;
+			let newResponse = response.__proto__.constructor.InitFromObject(response.Body().__proto__.constructor, result);
+			newResponse.Hdr().set_eresult(1);
+
+			// Something is editing the cache outside of events,
+			// so we cannot track it and we attempt to fix it whenever we can
+			module.fixAchievementIcons();
+
+			return newResponse;
+		}
+		mounts.addPatchMount({
+			patch(): Patch{
+				return afterPatch(PlayerModule, "GetGameAchievements", function(args: any[], ret: Promise<any>){
+					let appId = args[1]?.appid;
+					
+					if(!module.isValid || !appId || module.excludedApps.includes(appId))
+						return ret;
+
+					const overview = appStore.GetAppOverviewByAppID(appId);
+					if(overview.app_type != SteamAppTypeShortcut)
+						return ret;
+
+					return fetchGameAchievements(appId, ret);
+				});
+			}
+		});
+
+		// Retrieve rarity
+		async function fetchAchievementPercentages(appId: number, ret: Promise<any>): Promise<any>{
+			let data = await module.fetchDataAsync(appId);
+
+			module.logger.debug("GetGlobalAchievementPercentages data", data);
+
+			let i = 0;
+			let j = 0;
+			let result: GetGlobalAchievementPercentagesType = {
+				achievements: [],
+				groups: []
+			};
+			if(data){
+				for(let group of data.groups){
+					result.groups.push({
+						groupid: i++,
+						player_percent_completed: group.achievements.length ? Math.min(...group.achievements.map(a => a.flAchieved || 0.1)) : 0
+					});
+
+					for(let achievement of group.achievements){
+						result.achievements.push({
+							internal_key: j++,
+							player_percent_unlocked: achievement.flAchieved || 0.1
+						});
+					}
+				}
+			}
+
+			module.logger.debug("GetGlobalAchievementPercentages result", result);
+
+			// Await promise to retrieve message class and message type, and re-create it with a new body
+			let response = await ret;
+			let newResponse = response.__proto__.constructor.InitFromObject(response.Body().__proto__.constructor, result);
+			newResponse.Hdr().set_eresult(1);
+
+			return newResponse;
+		}
+		mounts.addPatchMount({
+			patch(): Patch{
+				return afterPatch(PlayerModule, "GetGlobalAchievementPercentages", function(args: any[], ret: Promise<any>){
+					let appId = args[1]?.appid;
+
+					if(!module.isValid || !appId || module.excludedApps.includes(appId))
+						return ret;
+
+					const overview = appStore.GetAppOverviewByAppID(appId);
+					if(overview.app_type != SteamAppTypeShortcut)
+						return ret;
+
+					return fetchAchievementPercentages(appId, ret);
+				});
+			}
+		});
+
+		// Retrieve progress
+		async function fetchUserAchievements(appId: number, ret: Promise<any>): Promise<any>{
+			let data = await module.fetchDataAsync(appId);
+
+			module.logger.debug("GetUserAchievements data", data);
+
+			let i = 0;
+			let j = 0;
+			let result: GetUserAchievementsType = {
+				achievements: [],
+				schema_version: 0,
+				schema_hash: 0,
+				groups: []
+			};
+			if(data){
+				for(let group of data.groups){
+					let completedAchievements = group.achievements.filter(a => a.bAchieved === true).length;
+					result.groups.push({
+						groupid: i++,
+						is_achievable: group.dlc == null || data.dlcs?.[group.dlc]?.owned !== false,
+						completed_achievements: completedAchievements,
+						is_completed: completedAchievements === group.achievements.length,
+						time_completed: (group.achievements.length && completedAchievements === group.achievements.length) ?
+							Math.max(...group.achievements.map(a => a.rtUnlocked)) :
+							0
+					});
+
+					for(let achievement of group.achievements){
+						result.achievements.push({
+							internal_key: j++,
+							unlocked: achievement.bAchieved,
+							unlock_time: achievement.rtUnlocked,
+							progress_int: achievement.flCurrentProgress,
+							progress_float: achievement.flCurrentProgress
+						});
+					}
+				}
+			}
+
+			module.logger.debug("GetUserAchievements result", result);
+
+			// Await promise to retrieve message class and message type, and re-create it with a new body
+			let response = await ret;
+			let newResponse = response.__proto__.constructor.InitFromObject(response.Body().__proto__.constructor, result);
+			newResponse.Hdr().set_eresult(1);
+
+			return newResponse;
+		}
+		mounts.addPatchMount({
+			patch(): Patch{
+				return afterPatch(PlayerModule, "GetUserAchievements", function(args: any[], ret: Promise<any>){
+					let appId = args[1]?.appid;
+
+					if(!module.isValid || !appId || module.excludedApps.includes(appId))
+						return ret;
+
+					const overview = appStore.GetAppOverviewByAppID(appId);
+					if(overview.app_type != SteamAppTypeShortcut)
+						return ret;
+
+					return fetchUserAchievements(appId, ret);
+				});
+			}
+		});
+
+		
+		let cacheFixSubscription: () => void;
+		// Every branch in this patch should have a stop condition, not to cause loops when editing and re-sending the events
+		mounts.addMount({
+			mount(){
+				cacheFixSubscription = module.state.queryCache!.getQueryCache().subscribe(event => {
+					//if(event.query.queryKey.length >= 3 && event.query.queryKey[0] === "achievements" && event.query.queryKey[2] === "schema")
+					//	console.log("cache", event.type, event);
+
+					if(event.type !== 'added' && event.type !== 'updated' && event.type !== 'observerResultsUpdated')
+						return;
+
+					// Fix icons
+					if(module.isUnpatchedAchievementsQuery(event.query))
+						module.fixQueryItemsAchievementIcons([event.query], event.type);
+
+					// Add info about custom DLCs
+					if(event.query.queryKey.length >= 3 && event.query.queryKey[0] === "StoreItem" &&
+						(event.query.queryKey[1]?.toString?.() as string)?.startsWith("app_") &&
+						event.query.queryKey[2] === "default_info" &&
+						((event.query.state.data && !(event.query.state.data as AppDefaultInfo).name) ||
+							event.query.state.error)){
 						
-						if(!module.isValid || !appId || module.excludedApps.includes(appId))
-							return ret;
+						// Retrieve packed app and dlc ids
+						let id = parseInt((event.query.queryKey[1].toString() as string).substring("app_".length) || "0", 10);
+						if(id){
+							const [appId, dlcId] = module.unpackAppAndDlcIds(id);
+							if(appStore.GetAppOverviewByAppID(appId)?.app_type == SteamAppTypeShortcut &&
+								module.hasData(appId)){
 
-						const overview = appStore.GetAppOverviewByAppID(appId);
-						if(overview.app_type != SteamAppTypeShortcut)
-							return ret;
+								let data = module.fetchData(appId);
+								if(data){
+									let dlcInfo = data.dlcs?.[dlcId];
+									if(dlcInfo){
+										// Reset errors
+										if(event.query.state.error){
+											event.query.state.error = null;
+											event.query.state.errorUpdateCount = 0;
+											event.query.state.errorUpdatedAt = 0;
 
-						return fetchGameAchievements(appId, ret);
-					});
-				}
-			});
-
-			// Retrieve rarity
-			async function fetchAchievementPercentages(appId: number, ret: Promise<any>): Promise<any>{
-				let data = await module.fetchDataAsync(appId);
-
-				module.logger.debug("GetGlobalAchievementPercentages data", data);
-
-				let i = 0;
-				let j = 0;
-				let result: GetGlobalAchievementPercentagesType = {
-					achievements: [],
-					groups: []
-				};
-				if(data){
-					for(let group of data.groups){
-						result.groups.push({
-							groupid: i++,
-							player_percent_completed: group.achievements.length ? Math.min(...group.achievements.map(a => a.flAchieved || 0.1)) : 0
-						});
-
-						for(let achievement of group.achievements){
-							result.achievements.push({
-								internal_key: j++,
-								player_percent_unlocked: achievement.flAchieved || 0.1
-							});
-						}
-					}
-				}
-
-				module.logger.debug("GetGlobalAchievementPercentages result", result);
-
-				// Await promise to retrieve message class and message type, and re-create it with a new body
-				let response = await ret;
-				let newResponse = response.__proto__.constructor.InitFromObject(response.Body().__proto__.constructor, result);
-				newResponse.Hdr().set_eresult(1);
-
-				return newResponse;
-			}
-			mounts.addPatchMount({
-				patch(): Patch{
-					return afterPatch(PlayerModule, "GetGlobalAchievementPercentages", function(args: any[], ret: Promise<any>){
-						let appId = args[1]?.appid;
-
-						if(!module.isValid || !appId || module.excludedApps.includes(appId))
-							return ret;
-
-						const overview = appStore.GetAppOverviewByAppID(appId);
-						if(overview.app_type != SteamAppTypeShortcut)
-							return ret;
-
-						return fetchAchievementPercentages(appId, ret);
-					});
-				}
-			});
-
-			// Retrieve progress
-			async function fetchUserAchievements(appId: number, ret: Promise<any>): Promise<any>{
-				let data = await module.fetchDataAsync(appId);
-
-				module.logger.debug("GetUserAchievements data", data);
-
-				let i = 0;
-				let j = 0;
-				let result: GetUserAchievementsType = {
-					achievements: [],
-					schema_version: 0,
-					schema_hash: 0,
-					groups: []
-				};
-				if(data){
-					for(let group of data.groups){
-						let completedAchievements = group.achievements.filter(a => a.bAchieved === true).length;
-						result.groups.push({
-							groupid: i++,
-							is_achievable: group.dlc == null || data.dlcs?.[group.dlc]?.owned !== false,
-							completed_achievements: completedAchievements,
-							is_completed: completedAchievements === group.achievements.length,
-							time_completed: (group.achievements.length && completedAchievements === group.achievements.length) ?
-								Math.max(...group.achievements.map(a => a.rtUnlocked)) :
-								0
-						});
-
-						for(let achievement of group.achievements){
-							result.achievements.push({
-								internal_key: j++,
-								unlocked: achievement.bAchieved,
-								unlock_time: achievement.rtUnlocked,
-								progress_int: achievement.flCurrentProgress,
-								progress_float: achievement.flCurrentProgress
-							});
-						}
-					}
-				}
-
-				module.logger.debug("GetUserAchievements result", result);
-
-				// Await promise to retrieve message class and message type, and re-create it with a new body
-				let response = await ret;
-				let newResponse = response.__proto__.constructor.InitFromObject(response.Body().__proto__.constructor, result);
-				newResponse.Hdr().set_eresult(1);
-
-				return newResponse;
-			}
-			mounts.addPatchMount({
-				patch(): Patch{
-					return afterPatch(PlayerModule, "GetUserAchievements", function(args: any[], ret: Promise<any>){
-						let appId = args[1]?.appid;
-
-						if(!module.isValid || !appId || module.excludedApps.includes(appId))
-							return ret;
-
-						const overview = appStore.GetAppOverviewByAppID(appId);
-						if(overview.app_type != SteamAppTypeShortcut)
-							return ret;
-
-						return fetchUserAchievements(appId, ret);
-					});
-				}
-			});
-
-			
-			let cacheFixSubscription: () => void;
-			// Every branch in this patch should have a stop condition, not to cause loops when editing and re-sending the events
-			mounts.addMount({
-				mount(){
-					cacheFixSubscription = module.queryCache!.getQueryCache().subscribe(event => {
-						//if(event.query.queryKey.length >= 3 && event.query.queryKey[0] === "achievements" && event.query.queryKey[2] === "schema")
-						//	console.log("cache", event.type, event);
-
-						if(event.type !== 'added' && event.type !== 'updated' && event.type !== 'observerResultsUpdated')
-							return;
-
-						// Fix icons
-						if(module.isUnpatchedAchievementsQuery(event.query))
-							module.fixQueryItemsAchievementIcons([event.query], event.type);
-
-						// Add info about custom DLCs
-						if(event.query.queryKey.length >= 3 && event.query.queryKey[0] === "StoreItem" &&
-							(event.query.queryKey[1]?.toString?.() as string)?.startsWith("app_") &&
-							event.query.queryKey[2] === "default_info" &&
-							((event.query.state.data && !(event.query.state.data as AppDefaultInfo).name) ||
-								event.query.state.error)){
-							
-							// Retrieve packed app and dlc ids
-							let id = parseInt((event.query.queryKey[1].toString() as string).substring("app_".length) || "0", 10);
-							if(id){
-  								const [appId, dlcId] = module.unpackAppAndDlcIds(id);
-								if(appStore.GetAppOverviewByAppID(appId)?.app_type == SteamAppTypeShortcut &&
-									module.hasData(appId)){
-
-									let data = module.fetchData(appId);
-									if(data){
-										let dlcInfo = data.dlcs?.[dlcId];
-										if(dlcInfo){
-											// Reset errors
-											if(event.query.state.error){
-												event.query.state.error = null;
-												event.query.state.errorUpdateCount = 0;
-												event.query.state.errorUpdatedAt = 0;
-
-												event.query.state.fetchFailureCount = 0;
-												event.query.state.fetchFailureReason = null;
-											}
-
-											event.query.state.data ??= {
-												id: id,
-												name: '',
-												item_type: 0
-											};
-											(event.query.state.data as AppDefaultInfo).success = 1;
-											(event.query.state.data as AppDefaultInfo).visible = true;
-											if(dlcInfo.name)
-												(event.query.state.data as AppDefaultInfo).name = dlcInfo.name;
-											(event.query.state.data as AppDefaultInfo).type = 4;
-
-											event.query.state.status = "success";
-											event.query.state.dataUpdateCount = (event.query.state.dataUpdateCount ?? 0) + 1;
-											event.query.state.dataUpdatedAt = Date.now();
-
-											// Send an update event, in case someone else is subscribed
-											setTimeout(() => module.queryCache!.getQueryCache().notify(event));
+											event.query.state.fetchFailureCount = 0;
+											event.query.state.fetchFailureReason = null;
 										}
+
+										event.query.state.data ??= {
+											id: id,
+											name: '',
+											item_type: 0
+										};
+										(event.query.state.data as AppDefaultInfo).success = 1;
+										(event.query.state.data as AppDefaultInfo).visible = true;
+										if(dlcInfo.name)
+											(event.query.state.data as AppDefaultInfo).name = dlcInfo.name;
+										(event.query.state.data as AppDefaultInfo).type = 4;
+
+										event.query.state.status = "success";
+										event.query.state.dataUpdateCount = (event.query.state.dataUpdateCount ?? 0) + 1;
+										event.query.state.dataUpdatedAt = Date.now();
+
+										// Send an update event, in case someone else is subscribed
+										setTimeout(() => module.state.queryCache!.getQueryCache().notify(event));
 									}
 								}
 							}
 						}
-					});
-				},
-				dismount() {
-					cacheFixSubscription();
-				}
-			});
+					}
+				});
+			},
+			dismount() {
+				cacheFixSubscription();
+			}
+		});
 
-			// Prevent retrieving info about shortcuts, since their appid might break serialization
-			// jspb.BinaryConstants.TWO_TO_32
-			mounts.addPatchMount({
-				patch(): Patch{
-					return replacePatch(AppInfo.__proto__, "LoadAppInfoBatchFromLocalCache", function(args: any[]){
-						if(args.length && Array.isArray(args[0]) && args[0].some(a => a >= 2147483648))
-							return Promise.resolve([]);
-						else
-							return callOriginal;
-					});
-				}
-			});
+		// Prevent retrieving info about shortcuts, since their appid might break serialization
+		// jspb.BinaryConstants.TWO_TO_32
+		mounts.addPatchMount({
+			patch(): Patch{
+				return replacePatch(AppInfo.__proto__, "LoadAppInfoBatchFromLocalCache", function(args: any[]){
+					if(args.length && Array.isArray(args[0]) && args[0].some(a => a >= 2147483648))
+						return Promise.resolve([]);
+					else
+						return callOriginal;
+				});
+			}
+		});
 
-			// Display info and custom images for DLCs
-			mounts.addPatchMount({
-				patch(): Patch{
-					const patch = replacePatch((appStore as any).__proto__, "GetAppOverviewByAppID", function(args: any[]){
-						const id = args[0] ?? 0;
+		// Display info and custom images for DLCs
+		mounts.addPatchMount({
+			patch(): Patch{
+				const patch = replacePatch((appStore as any).__proto__, "GetAppOverviewByAppID", function(args: any[]){
+					const id = args[0] ?? 0;
 
-						const [appId, dlcId] = module.unpackAppAndDlcIds(id);
-						const appOverview = patch.original.bind(appStore)(appId) as SteamAppOverview;
-						if(appOverview?.app_type != SteamAppTypeShortcut ||
-							!module.hasData(appId)){
+					const [appId, dlcId] = module.unpackAppAndDlcIds(id);
+					const appOverview = patch.original.bind(appStore)(appId) as SteamAppOverview;
+					if(appOverview?.app_type != SteamAppTypeShortcut ||
+						!module.hasData(appId)){
 
-							return callOriginal;
-						}
+						return callOriginal;
+					}
 
-						let data = module.fetchData(appId);
-						if(!data)
-							return callOriginal;
+					let data = module.fetchData(appId);
+					if(!data)
+						return callOriginal;
 
-						let dlcInfo = data.dlcs?.[dlcId];
-						if(!dlcInfo)
-							return callOriginal;
+					let dlcInfo = data.dlcs?.[dlcId];
+					if(!dlcInfo)
+						return callOriginal;
 
-						return {
-							app_type: SteamAppTypeShortcut, // Maybe DLC?
-							gameid: id,
-							appid: id,
-							display_name: appOverview.display_name + ": " + dlcInfo.name,
-							BHasCustomImages: () => false
-						} as SteamAppOverview;
-					});
-					return patch;
-				}
-			});
-			mounts.addPatchMount({
-				patch(): Patch{
-					return replacePatch(appDetailsStore.__proto__, "GetHeaderImages", function(args: any[]){
-						const id = args[0]?.appid;
+					return {
+						app_type: SteamAppTypeShortcut, // Maybe DLC?
+						gameid: id,
+						appid: id,
+						display_name: appOverview.display_name + ": " + dlcInfo.name,
+						BHasCustomImages: () => false
+					} as SteamAppOverview;
+				});
+				return patch;
+			}
+		});
+		mounts.addPatchMount({
+			patch(): Patch{
+				return replacePatch(appDetailsStore.__proto__, "GetHeaderImages", function(args: any[]){
+					const id = args[0]?.appid;
 
-						const [appId, dlcId] = module.unpackAppAndDlcIds(id);
-						if(appStore.GetAppOverviewByAppID(appId)?.app_type != SteamAppTypeShortcut ||
-							!module.hasData(appId)){
+					const [appId, dlcId] = module.unpackAppAndDlcIds(id);
+					if(appStore.GetAppOverviewByAppID(appId)?.app_type != SteamAppTypeShortcut ||
+						!module.hasData(appId)){
 
-							return callOriginal;
-						}
+						return callOriginal;
+					}
 
-						let data = module.fetchData(appId);
-						if(!data)
-							return callOriginal;
+					let data = module.fetchData(appId);
+					if(!data)
+						return callOriginal;
 
-						let dlcInfo = data.dlcs?.[dlcId];
-						if(!dlcInfo?.image)
-							return callOriginal;
+					let dlcInfo = data.dlcs?.[dlcId];
+					if(!dlcInfo?.image)
+						return callOriginal;
 
-						return [ dlcInfo.image ];
-					});
-				}
-			});
-		}
-		else
-			throw new Error("Missing achievement sets");
+					return [ dlcInfo.image ];
+				});
+			}
+		});
 	}
 
 	
@@ -1004,7 +955,7 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 	}
 
 	private fixAchievementIcons(){
-		let queryItems = this.queryCache?.getQueryCache()?.findAll({
+		let queryItems = this.state.queryCache?.getQueryCache()?.findAll({
 			predicate: query => this.isUnpatchedAchievementsQuery(query)
 		});
 		if(!queryItems?.length)
@@ -1034,7 +985,7 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 		// Send an update event, in case someone is subscribed
 		// DEV: this is not ideal, since it takes some time and we get a bunch of violations in the console,
 		// maybe find a better way to do this
-		setTimeout(() => queryItems.forEach(item => this.queryCache?.getQueryCache().notify({
+		setTimeout(() => queryItems.forEach(item => this.state.queryCache?.getQueryCache().notify({
 			type: type,
 			query: item,
 			action: {
@@ -1177,13 +1128,13 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 	};
 
 	public removeAchievementsSchema(appId: number){
-		this.queryCache?.invalidateQueries({
+		this.state.queryCache?.invalidateQueries({
 			queryKey: ["achievements", appId, "schema"],
 			exact: true
 		});
 	}
 	public clearAchievementsSchema(){
-		if(!this.queryCache)
+		if(!this.state.queryCache)
 			return;
 
 		for (let appId of this.state.apps){

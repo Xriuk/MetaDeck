@@ -1,5 +1,4 @@
 import {CustomStoreCategory, StoreCategory} from "./Interfaces";
-import {call} from "@decky/api";
 import type { SteamAppDetails } from "./SteamTypes";
 
 // The extension must end the path: "com.quiverlauncher.app/apps/..." (native PC ports) is not a 3DS ".app" ROM
@@ -8,6 +7,8 @@ export const romRegex = /(\/([^\/"])+)+(?!\.AppImage)(\.zip|\.7z|\.iso|\.bin|\.c
 export const scriptRegex = /(\/([^\/"])+)+(\.sh)/;
 
 export const vita3KTitleIdRegex = /"([A-Z]{4}[0-9]{5})"/;
+
+export const flatpakAppIdRegex = /"((?=.{1,255}$)[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){1,}\.[A-Za-z_][A-Za-z0-9_-]*)"/;
 
 
 export function getExe(details: SteamAppDetails){
@@ -26,48 +27,49 @@ export function getLaunchCommand(details: SteamAppDetails){
 		return `${exe} ${details.strShortcutLaunchOptions}`;
 }
 
-export async function getShortcutCategories(launchCommand: string){
+export function getShortcutCategories(launchCommand: string){
 	let cats: (StoreCategory | CustomStoreCategory)[] = [CustomStoreCategory.NonSteam];
 	if (isEpicGame(launchCommand))
 		cats.push(CustomStoreCategory.Epic);
 	if (isGOGGame(launchCommand))
 		cats.push(CustomStoreCategory.GOG);
-	if (isEmulatedGame(launchCommand))
-		cats.push(StoreCategory.FullController, CustomStoreCategory.EmuDeck);
+	if (isEmulatedGame(launchCommand) || isEmulator(launchCommand))
+		cats.push(CustomStoreCategory.EmuDeck);
 	if (isJunkStoreGame(launchCommand))
 		cats.push(CustomStoreCategory.JunkStore);
 	if (isNSLGame(launchCommand))
 		cats.push(CustomStoreCategory.NSL);
 	if (isHeroicGame(launchCommand))
 		cats.push(CustomStoreCategory.Heroic);
-	if (await isFlatpakGame(launchCommand))
+	if (isFlatpakApp(launchCommand))
 		cats.push(CustomStoreCategory.Flatpak);
-	return cats
+	return cats;
 }
 
+export function isEmulator(launchCommand: string){
+	return isXemu(launchCommand) ||
+		isXenia(launchCommand) ||
+
+		isDuckstation(launchCommand) ||
+		isPCSX2(launchCommand) ||
+		isRPCS3(launchCommand) ||
+		isShadPS4(launchCommand) ||
+		isPPSSPP(launchCommand) ||
+		isVita3K(launchCommand) ||
+
+		isDolphin(launchCommand) ||
+		isCemu(launchCommand) ||
+		isMelonDS(launchCommand) ||
+		isMGBA(launchCommand) ||
+		isRosaliesMupenGUI(launchCommand) ||
+		isRyujinx(launchCommand) ||
+
+		isFlycast(launchCommand) ||
+		
+		isRetroArch(launchCommand);
+}
 export function isEmulatedGame(launchCommand: string){
 	return romRegex.test(launchCommand) || isVita3KGame(launchCommand);
-}
-
-// Cache by path, because scripts are limited in number, no need to check the same file multiple times
-const flatPakCache: Record<string, boolean> = {};
-async function isFlatpakGame(launchCommand: string){
-	if(launchCommand.includes("flatpak"))
-		return true;
-
-	const scriptPath = launchCommand.match(scriptRegex)?.[0];
-	if (scriptPath){
-		if(flatPakCache[scriptPath] === undefined){
-			try{
-				flatPakCache[scriptPath] = (await call<[string], string>("read_file", scriptPath)).includes("flatpak");
-			}
-			catch{ }
-		}
-
-		return flatPakCache[scriptPath] ?? false;
-	}
-
-	return false;
 }
 
 export function isEpicGame(launchCommand: string)
@@ -138,51 +140,68 @@ export function isHeroicGame(launchCommand: string)
 }
 
 
-export function isXemuGame(launchCommand: string)
-{
-	return isEmulatedGame(launchCommand) && launchCommand.includes("/xemu-emu.sh");
+export function isXemu(launchCommand: string){
+	return launchCommand.includes("/xemu-emu.sh");
+}
+export function isXemuGame(launchCommand: string){
+	return isEmulatedGame(launchCommand) && isXemu(launchCommand);
 }
 
-export function isXeniaGame(launchCommand: string)
-{
-	return isEmulatedGame(launchCommand) && launchCommand.includes("/xenia.sh");
+export function isXenia(launchCommand: string){
+	return launchCommand.includes("/xenia.sh");
+}
+export function isXeniaGame(launchCommand: string){
+	return isEmulatedGame(launchCommand) && isXenia(launchCommand);
 }
 
-export function isDuckstationGame(launchCommand: string)
-{
-	return isEmulatedGame(launchCommand) && launchCommand.includes("/duckstation.sh");
+export function isDuckstation(launchCommand: string){
+	return launchCommand.includes("/duckstation.sh");
+}
+export function isDuckstationGame(launchCommand: string){
+	return isEmulatedGame(launchCommand) && isDuckstation(launchCommand);
 }
 
-export function isPCSX2Game(launchCommand: string)
-{
-	return isEmulatedGame(launchCommand) && (launchCommand.includes("/pcsx2-qt.sh") || launchCommand.includes("/pcsx2.sh"));
+export function isPCSX2(launchCommand: string){
+	return launchCommand.includes("/pcsx2-qt.sh") || launchCommand.includes("/pcsx2.sh");
+}
+export function isPCSX2Game(launchCommand: string){
+	return isEmulatedGame(launchCommand) && isPCSX2(launchCommand);
 }
 
-export function isRPCS3Game(launchCommand: string)
-{
-	return isEmulatedGame(launchCommand) && launchCommand.includes("/rpcs3.sh");
+export function isRPCS3(launchCommand: string){
+	return launchCommand.includes("/rpcs3.sh");
+}
+export function isRPCS3Game(launchCommand: string){
+	return isEmulatedGame(launchCommand) && isRPCS3(launchCommand);
 }
 
-export function isShadPS4Game(launchCommand: string)
-{
-	return isEmulatedGame(launchCommand) && launchCommand.includes("/shadps4.sh");
+export function isShadPS4(launchCommand: string){
+	return launchCommand.includes("/shadps4.sh");
+}
+export function isShadPS4Game(launchCommand: string){
+	return isEmulatedGame(launchCommand) && isShadPS4(launchCommand);
 }
 
-export function isPPSSPPGame(launchCommand: string)
-{
-	return isEmulatedGame(launchCommand) && launchCommand.includes("/ppsspp.sh");
+export function isPPSSPP(launchCommand: string){
+	return launchCommand.includes("/ppsspp.sh");
+}
+export function isPPSSPPGame(launchCommand: string){
+	return isEmulatedGame(launchCommand) && isPPSSPP(launchCommand);
 }
 
-export function isVita3KGame(launchCommand: string)
-{
-	return launchCommand.includes("/Vita3K") && vita3KTitleIdRegex.test(launchCommand);
+export function isVita3K(launchCommand: string){
+	return launchCommand.includes("/vita3k.sh") || launchCommand.includes("/Vita3K");
+}
+export function isVita3KGame(launchCommand: string){
+	return vita3KTitleIdRegex.test(launchCommand) && isVita3K(launchCommand);
 }
 
-export function isDolphinGame(launchCommand: string)
-{
-	return isEmulatedGame(launchCommand) && launchCommand.includes("/dolphin-emu.sh");
+export function isDolphin(launchCommand: string){
+	return launchCommand.includes("/dolphin-emu.sh");
 }
-
+export function isDolphinGame(launchCommand: string){
+	return isEmulatedGame(launchCommand) && isDolphin(launchCommand);
+}
 // https://wiki.dolphin-emu.org/index.php?title=GameIDs#System_Code
 export function isGameCubeId6(id6: string): boolean{
 	switch(id6[0]){
@@ -195,32 +214,52 @@ export function isGameCubeId6(id6: string): boolean{
 	return false;
 }
 
-export function isCemuGame(launchCommand: string)
-{
-	return isEmulatedGame(launchCommand) && launchCommand.includes("/cemu.sh");
+export function isCemu(launchCommand: string){
+	return launchCommand.includes("/cemu.sh");
+}
+export function isCemuGame(launchCommand: string){
+	return isEmulatedGame(launchCommand) && isCemu(launchCommand);
 }
 
-export function isMelonDSGame(launchCommand: string)
-{
-	return isEmulatedGame(launchCommand) && launchCommand.includes("/melonds.sh");
+export function isMelonDS(launchCommand: string){
+	return launchCommand.includes("/melonds.sh");
+}
+export function isMelonDSGame(launchCommand: string){
+	return isEmulatedGame(launchCommand) && isMelonDS(launchCommand);
 }
 
-export function isMGBAGame(launchCommand: string)
-{
-	return isEmulatedGame(launchCommand) && launchCommand.includes("/mgba.sh");
+export function isMGBA(launchCommand: string){
+	return launchCommand.includes("/mgba.sh");
+}
+export function isMGBAGame(launchCommand: string){
+	return isEmulatedGame(launchCommand) && isMGBA(launchCommand);
 }
 
-export function isRosaliesMupenGUIGame(launchCommand: string)
-{
-	return isEmulatedGame(launchCommand) && launchCommand.includes("/rosaliesmupengui.sh");
+export function isRosaliesMupenGUI(launchCommand: string){
+	return launchCommand.includes("/rosaliesmupengui.sh");
+}
+export function isRosaliesMupenGUIGame(launchCommand: string){
+	return isEmulatedGame(launchCommand) && isRosaliesMupenGUI(launchCommand);
 }
 
-export function isRyujinxGame(launchCommand: string)
-{
-	return isEmulatedGame(launchCommand) && launchCommand.includes("/ryujinx.sh");
+export function isRyujinx(launchCommand: string){
+	return launchCommand.includes("/ryujinx.sh");
+}
+export function isRyujinxGame(launchCommand: string){
+	return isEmulatedGame(launchCommand) && isRyujinx(launchCommand);
 }
 
-export function isFlycastGame(launchCommand: string)
-{
-	return isEmulatedGame(launchCommand) && launchCommand.includes("/flycast.sh");
+export function isFlycast(launchCommand: string){
+	return launchCommand.includes("/flycast.sh");
+}
+export function isFlycastGame(launchCommand: string){
+	return isEmulatedGame(launchCommand) && isFlycast(launchCommand);
+}
+
+export function isRetroArch(launchCommand: string){
+	return launchCommand.includes("/retroarch.sh");
+}
+
+export function isFlatpakApp(launchCommand: string){
+	return launchCommand.includes("/flatpak") && launchCommand.includes("\"run\"");
 }

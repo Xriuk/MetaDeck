@@ -50,7 +50,7 @@ export class RetroAchievementsMetadataProvider extends MetadataProvider<"ra">{
 		if (!details)
 			return undefined;
 
-		const cats = await getShortcutCategories(getLaunchCommand(details));
+		const cats = getShortcutCategories(getLaunchCommand(details));
 		cats.push(StoreCategory.SinglePlayer);
 
 		return {

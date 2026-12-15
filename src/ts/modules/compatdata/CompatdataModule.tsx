@@ -28,8 +28,26 @@ import { Vita3KCompatdataProvider, type Vita3KCompatdataProviderCache, type Vita
 //const SteamMachineIcon = IconsModule && Object.entries(IconsModule)?.find(icon => icon[0] === "SteamMachineIcon")?.[1] as FC<SVGAttributes<SVGElement>>;
 //const SteamFrameIcon = IconsModule && Object.entries(IconsModule)?.find(icon => icon[0] === "SteamFrameIcon")?.[1] as FC<SVGAttributes<SVGElement>>;
 
+export enum GameFrameRateDevices{
+	SteamDeckLCD = "3",
+	SteamDeckOLED = "4"
+}
+
+type GetGameFrameRateStatsType = {
+	frame_rates: {
+		clusterid: GameFrameRateDevices;
+		report_days?: number; // Range of days for the report
+		report_count?: string; // // Samples, number as string, appears to be the same as histogram_report_count
+		mean_frame_rate?: number; // (FPS)
+		frame_rate_histogram?: number[]; // Percentage of users who reach the FPS, appears to be an array (of 25 elements?) where each element is 5 FPS increment, gets truncated automatically in view at 60 FPS (12 elements) and 90 FPS (18 elements)
+		histogram_report_count?: string; // Samples, number as string
+		last_updated?: number; // (UNIX timestamp)
+	}[];
+};
+
 export interface CompatdataConfig extends ModuleConfig<CompatdataProviderConfigs>{
 	verified: boolean;
+	hide_unknown: boolean;
 	notes: boolean;
 	test_results: boolean;
 	date: boolean; // True to display last updated date
@@ -63,7 +81,6 @@ export interface CompatdataProviderCaches{
 	emulationgeneralwiki: EmulationGeneralWikiCompatdataProviderCache;
 }
 
-
 export class CompatdataModule extends Module<"compatdata", CompatdataProvider<any>>{
 	identifier = "compatdata" as const;
 	title = t("moduleCompatdata");
@@ -71,16 +88,28 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 	logger = new Logger(this.identifier);
 
 	providers: CompatdataProvider<any>[] = [
+		// Id-based
 		new PCSX2CompatdataProvider(this),
 		new RPCS3CompatdataProvider(this),
 		new ShadPS4CompatdataProvider(this),
 		new Vita3KCompatdataProvider(this),
 		new XeniaCompatdataProvider(this),
+		// Id-based, fallback to fuzzy search
 		new DolphinCompatdataProvider(this),
+		// Fuzzy search
 		new CemuCompatdataProvider(this),
 		new EmulationGeneralWikiCompatdataProvider(this),
 		new EmuDeckCompatdataProvider(this)
 	];
+
+	override async removeCache(appId: number): Promise<void> {
+		await super.removeCache(appId);
+
+		// Remove frame rate cache
+		this.state.queryCache.invalidateQueries({
+			queryKey: ["performancestats_" + appId]
+		});
+	}
 
 	addMounts(mounts: Mounts): void{
 		const module = this;
@@ -137,6 +166,69 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 
 			return props;
 		}));
+
+		let cacheFixSubscription: () => void;
+		// Every branch in this patch should have a stop condition, not to cause loops when editing and re-sending the events
+		mounts.addMount({
+			mount(){
+				cacheFixSubscription = module.state.queryCache!.getQueryCache().subscribe(event => {
+					//if(event.query.queryKey.length >= 3 && event.query.queryKey[0] === "achievements" && event.query.queryKey[2] === "schema")
+					//	console.log("cache", event.type, event);
+
+					if(event.type !== 'added' && event.type !== 'updated' && event.type !== 'observerResultsUpdated')
+						return;
+
+					// Add info about custom DLCs
+					if(event.query.queryKey.length == 1 &&
+						(event.query.queryKey[0]?.toString?.() as string)?.startsWith("performancestats_") &&
+						((event.query.state.data && !(event.query.state.data as GetGameFrameRateStatsType).frame_rates?.length) ||
+							event.query.state.error)){
+						
+						// Retrieve app id
+						let appId = parseInt((event.query.queryKey[0].toString() as string).substring("performancestats_".length) || "0", 10);
+						if(appStore.GetAppOverviewByAppID(appId)?.app_type == SteamAppTypeShortcut &&
+							module.hasData(appId)){
+
+							let data = module.fetchData(appId);
+							if(data?.deck_frame_rates){
+								(event.query.state.data as GetGameFrameRateStatsType) ??= {} as any;
+								(event.query.state.data as GetGameFrameRateStatsType).frame_rates ??= [];
+
+								for(let [device, frameRate] of Object.entries(data.deck_frame_rates)){
+									// Map FPS to multiples of 5
+									let normalizedFrameRates: Record<number, number> = {};
+									if(frameRate.histogram){
+										for(let [fps, percentage] of Object.entries(frameRate.histogram)){
+											let normalizedFps = Math.round(parseInt(fps, 10) / 5) * 5;
+											normalizedFrameRates[normalizedFps] = (normalizedFrameRates[normalizedFps] ?? 0) + percentage;
+										}
+									}
+
+									// Fill at least 25 elements (125 FPS)
+									let frameRates: number[] = [];
+									for(let i = 0; i < 25; i++){
+										frameRates.push(normalizedFrameRates[i * 5] ?? 0);
+									}
+
+									(event.query.state.data as GetGameFrameRateStatsType).frame_rates.push({
+										clusterid: device as any,
+										report_days: frameRate.days,
+										report_count: frameRate.count?.toString(),
+										mean_frame_rate: frameRate.average,
+										frame_rate_histogram: frameRates.length ? frameRates : undefined,
+										histogram_report_count: frameRate.count?.toString(),
+										last_updated: frameRate.last_updated ? Date.parse(frameRate.last_updated) / 1000 : undefined
+									});
+								}
+							}
+						}
+					}
+				});
+			},
+			dismount() {
+				cacheFixSubscription();
+			}
+		});
 	}
 
 	private computeCompatCategories(data?: CompatdataData): Required<Pick<CompatdataData, 'deck_compat_category' | 'machine_compat_category' | 'frame_compat_category' | 'os_compat_category'>>{
@@ -199,6 +291,21 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 		void this.saveConfig();
 	}
 
+	get hideUnknown(): boolean
+	{
+		return this.config.hide_unknown;
+	}
+
+	set hideUnknown(verified: boolean)
+	{
+		let current = this.hideUnknown;
+		this.config.hide_unknown = verified;
+		void this.saveConfig();
+
+		if(current != this.hideUnknown)
+			void this.clearCache();
+	}
+
 	get notes(): boolean
 	{
 		return this.config.notes;
@@ -237,6 +344,7 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 	override settingsComponent = () => {
 		const { loadingData } = useMetaDeckState();
 		const [verified, setVerified] = useState(this.verified);
+		const [hideUnknown, setHideUnknown] = useState(this.hideUnknown);
 		const [notes, setNotes] = useState(this.notes);
 		const [testResults, setTestResults] = useState(this.testResults);
 		const [date, setDate] = useState(this.date);
@@ -252,6 +360,21 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 							onChange={(checked) => {
 								setVerified(checked);
 								this.verified = checked;
+							}}/>
+					</Field>
+					<Field
+						label={t("compatdataSettingsHideUnknown")}
+						description={!verified ?
+							t("settingsDependencyNotMet")
+								.replace("{setting1}", t("compatdataSettingsHideUnknown"))
+								.replace("{setting2}", t("compatdataSettingsVerified")) :
+							t("compatdataSettingsHideUnknownDesc")}>
+						<Toggle
+							value={hideUnknown}
+							disabled={loadingData.loading || !verified}
+							onChange={(checked) => {
+								setHideUnknown(checked);
+								this.hideUnknown = checked;
 							}}/>
 					</Field>
 					<Field
@@ -308,6 +431,8 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 			return Promise.resolve();
 
 		const categories = this.computeCompatCategories(this.getCachedData(overview.appid));
+		if(this.hideUnknown && Object.values(categories).every(c => c === SteamDeckCompatCategory.UNKNOWN))
+			return Promise.resolve();
 
 		// 32 bit (uint): ... | Steam Frame (2) | Steam Machine (2) | Steam OS (2) | ??? (2) | Steam Deck (2)
 		overview.steam_hw_compat_category_packed =

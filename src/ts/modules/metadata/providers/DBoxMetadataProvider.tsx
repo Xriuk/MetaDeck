@@ -3,12 +3,13 @@ import Logger from "../../../logger";
 import { t, getCurrentLanguage, getAutoLanguageOptions, getLanguageTitle, isValidLanguage, type Language } from "../../../useTranslations";
 import type { ProviderCache, ProviderConfig } from "../../Provider";
 import { MetadataProvider } from "../MetadataProvider";
-import { toasterToast } from "../../../util";
+import { getAppDetails, toasterToast } from "../../../util";
 import { MetadataData, StoreCategory } from "../../../Interfaces";
 import { FaXbox } from "react-icons/fa";
 import { useMetaDeckState } from "../../../MetaDeckState";
 import { useState } from "react";
 import { DialogControlsSection, Field, Dropdown, DialogControlsSectionHeader } from "@decky/ui";
+import { getLaunchCommand, getShortcutCategories } from "../../../shortcuts";
 
 type DBoxLocalization = {
 	locale: string;
@@ -35,6 +36,10 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 	logger = new Logger(this.identifier);
 
 	private languages: string[] = [];
+
+	override get enabled(){
+		return false;
+	}
 
 	get language(): string{
 		return this.config.language
@@ -145,6 +150,10 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 		if(!this.languages.length)
 			return undefined;
 
+		const details = await getAppDetails(appId);
+		if (!details)
+			return undefined;
+
 		const titleId = await this.resolve(appId, true);
 		if (!titleId)
 			return undefined;
@@ -166,7 +175,10 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 				default_title: string;
 			} = await response.json();
 
-			const cats: StoreCategory[] = [ StoreCategory.SinglePlayer ];
+			const launchCommand = getLaunchCommand(details);
+			const cats = getShortcutCategories(launchCommand);
+			cats.push(StoreCategory.SinglePlayer);
+			
 			if(product.capabilities?.some(c => c.capability.name === "offlinePlayersMax" && c.value > 1)){
 				cats.push(StoreCategory.LocalMultiPlayer);
 				cats.push(StoreCategory.MultiPlayer);

@@ -23,6 +23,7 @@ import type { MultiIdShadPS4ResolverCache, MultiIdShadPS4ResolverConfig } from "
 import type { MultiIdShadPS4NPWRResolverCache, MultiIdShadPS4NPWRResolverConfig } from "../resolvers/MultiId/MultiIdShadPS4NPWRResolver";
 import type { MultiIdVita3KResolverCache, MultiIdVita3KResolverConfig } from "../resolvers/MultiId/SerialStation/MultiIdVita3KResolver";
 import type { MultiIdVita3KNPWRResolverCache, MultiIdVita3KNPWRResolverConfig } from "../resolvers/MultiId/MultiIdVita3KNPWRResolver";
+import type { FlatpakResolverCache, FlatpakResolverConfig } from "../resolvers/FlatpakResolver";
 
 export interface ResolverConfig{
 	
@@ -54,6 +55,8 @@ export interface ResolverConfigs{
 	gog_nsl: GOGMetadataProviderNSLResolverConfig;
 	gog_junk: GOGMetadataProviderJunkStoreResolverConfig;
 	gog_heroic: GOGMetadataProviderHeroicResolverConfig;
+
+	flatpak: FlatpakResolverConfig;
 }
 
 export interface ResolverCaches{
@@ -63,9 +66,9 @@ export interface ResolverCaches{
 	rpcs3: MultiIdRPCS3ResolverCache;
 	rpcs3_npwr: MultiIdRPCS3NPWRResolverCache;
 	shadps4: MultiIdShadPS4ResolverCache;
-	shadps4_npwr: MultiIdShadPS4NPWRResolverCache;
+	shadps4_npwr: MultiIdShadPS4NPWRResolverCache; // Shares cache
 	vita3k: MultiIdVita3KResolverCache;
-	vita3k_npwr: MultiIdVita3KNPWRResolverCache;
+	vita3k_npwr: MultiIdVita3KNPWRResolverCache;  // Shares cache
 
 	xenia: XeniaResolverCache; // Shares cache
 	xenia_marketplace: XeniaMarketplaceResolverCache;
@@ -78,6 +81,8 @@ export interface ResolverCaches{
 	gog_nsl: GOGMetadataProviderNSLResolverCache;
 	gog_junk: GOGMetadataProviderJunkStoreResolverCache;
 	gog_heroic: GOGMetadataProviderHeroicResolverCache;
+
+	flatpak: FlatpakResolverCache;
 }
 
 export type ResolverIdentifier = keyof ResolverConfigs & keyof ResolverCaches;

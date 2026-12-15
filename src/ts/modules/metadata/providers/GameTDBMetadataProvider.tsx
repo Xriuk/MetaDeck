@@ -70,6 +70,10 @@ export class GameTDBMetadataProvider extends MetadataProvider<"gametdb">{
 
 	private languages: string[] = [];
 
+	override get enabled(){
+		return false;
+	}
+
 	gametdb_get_db = callable<[string]>("gametdb_get_db");
 	gametdb_get_entry = callable<[string, string], string | null>("gametdb_get_entry");
 
@@ -113,6 +117,7 @@ export class GameTDBMetadataProvider extends MetadataProvider<"gametdb">{
 			toasterToast(t("initError"), this);
 
 			this.logger.error("Error while retrieving language list");
+			return;
 		}
 
 		// FAQ lang list
@@ -182,7 +187,7 @@ export class GameTDBMetadataProvider extends MetadataProvider<"gametdb">{
 			return undefined;
 		
 		const launchCommand = getLaunchCommand(details);
-		const cats = await getShortcutCategories(launchCommand);
+		const cats = getShortcutCategories(launchCommand);
 		cats.push(StoreCategory.SinglePlayer);
 		
 		let entries: GameTDBGame[] = [];
