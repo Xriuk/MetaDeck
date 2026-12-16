@@ -19,7 +19,7 @@
     "strict": true,
     "allowSyntheticDefaultImports": true,
     "skipLibCheck": true,
-	  "rootDir": "src/ts"
+	  "rootDir": "src"
   },
   "include": ["**/*.ts*"],
   "exclude": ["node_modules"]

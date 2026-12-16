@@ -13,7 +13,7 @@ import manifest from "./plugin.json" with { type: 'json' }
 import pkg from "./package.json" with { type: 'json' }
 
 export default defineConfig({
-	input: './src/ts/index.tsx',
+	input: './src/index.tsx',
 	plugins: [
 		del({ targets: './dist/*', force: true }),
 		typescript(),
