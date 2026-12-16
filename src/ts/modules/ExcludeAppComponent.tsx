@@ -1,4 +1,4 @@
-import {Fragment, useEffect, useState} from "react";
+import {useEffect, useState} from "react";
 import {
 	DialogButton, Dropdown,
 	DropdownOption, Field, Focusable, SteamSpinner
@@ -8,6 +8,7 @@ import {FaPlus, FaTrash} from "react-icons/fa";
 import {t} from "../useTranslations";
 import type { Provider } from "./Provider";
 import { Module } from "./Module";
+import React from "react";
 
 interface ExcludeAppProps
 {
@@ -32,6 +33,7 @@ export const ExcludeAppComponent = ({
 		value,
 		disabled
 	}: ExcludeAppProps) => {
+
 	const {modules, overviews, rootOverviews } = useMetaDeckState();
 	const [app, setApp] = useState<number>();
 	const [appOptions, setAppOptions] = useState<DropdownOption[]>([]);
@@ -74,7 +76,7 @@ export const ExcludeAppComponent = ({
 		);
 	}, [entries]);
 
-	return <Fragment>
+	return <>
 		<Field
 			   label={t("settingsExclusions")}
 			   description={t("settingsExclusionsDesc")}
@@ -122,7 +124,7 @@ export const ExcludeAppComponent = ({
 			</Focusable>
 		</Field>
 
-		{loaded ? <Fragment>
+		{loaded ? <>
 			{
 				entries
 					.sort((a, b) => a.label.localeCompare(b.label))
@@ -168,6 +170,6 @@ export const ExcludeAppComponent = ({
 					</Field>
 				)
 			}
-		</Fragment> : <SteamSpinner/>}
-	</Fragment>
+		</> : <SteamSpinner/>}
+	</>
 }

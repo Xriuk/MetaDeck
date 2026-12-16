@@ -130,16 +130,16 @@ export class Settings
 					lizardbyte: {
 						enabled: true,
 						fuzziness: 5,
-						excluded_apps: [],
 						overrides: {},
+						excluded_apps: [],
 						resolvers: {}
 					},
 					rawg: {
 						enabled: true,
 						fuzziness: 5,
+						overrides: {},
 						api_key: '',
 						excluded_apps: [],
-						overrides: {},
 						resolvers: {}
 					},
 					ra: {
@@ -167,7 +167,6 @@ export class Settings
 			compatdata: {
 				enabled: true,
 				verified: true,
-				hide_unknown: false,
 				notes: true,
 				test_results: true,
 				date: true,
@@ -222,8 +221,8 @@ export class Settings
 					dolphin: {
 						enabled: true,
 						fuzziness: 5,
-						excluded_apps: [],
 						overrides: {},
+						excluded_apps: [],
 						resolvers: {
 							dolphin: {
 								enabled: true
@@ -233,22 +232,28 @@ export class Settings
 					cemu: {
 						enabled: true,
 						fuzziness: 5,
-						excluded_apps: [],
 						overrides: {},
+						excluded_apps: [],
 						resolvers: {}
 					},
 					emulationgeneralwiki: {
 						enabled: true,
 						fuzziness: 5,
-						excluded_apps: [],
 						overrides: {},
+						excluded_apps: [],
 						resolvers: {}
 					},
 					emudeck: {
 						enabled: true,
 						fuzziness: 5,
-						excluded_apps: [],
 						overrides: {},
+						excluded_apps: [],
+						resolvers: {}
+					},
+					apps: {
+						enabled: true,
+						app_collections: [],
+						excluded_apps: [],
 						resolvers: {}
 					}
 				}
@@ -437,7 +442,8 @@ export class Settings
 					xenia: {},
 					dolphin: {},
 					cemu: {},
-					emulationgeneralwiki: {}
+					emulationgeneralwiki: {},
+					apps: {}
 				}
 			},
 			achievements: {

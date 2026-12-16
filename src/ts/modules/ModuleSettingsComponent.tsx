@@ -3,6 +3,7 @@ import {
 	DialogBody,
 	DialogButton,
 	DialogControlsSection,
+	DialogControlsSectionHeader,
 	Field,
 	Navigation,
 	Toggle
@@ -67,6 +68,7 @@ export const ModuleSettingsComponent: FC<ModuleSettingsProps> = ({module}) => {
 			<module.settingsComponent/>
 
 			<DialogControlsSection>
+				<DialogControlsSectionHeader>{t("settingsProviderOverrides")}</DialogControlsSectionHeader>
 				<IdOverrideComponent
 					description={t("settingsProviderOverridesDesc")}
 					source={module}
@@ -86,6 +88,7 @@ export const ModuleSettingsComponent: FC<ModuleSettingsProps> = ({module}) => {
 			</DialogControlsSection>
 
 			<DialogControlsSection>
+				<DialogControlsSectionHeader>{t("settingsExclusions")}</DialogControlsSectionHeader>
 				<ExcludeAppComponent
 					source={module}
 					value={excluded}

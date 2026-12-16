@@ -42,6 +42,10 @@ export class TitleDbMetadataProvider extends MetadataProvider<'titledb'>{
 	override get enabled(){
 		return false;
 	}
+	
+	override get isValid(): boolean {
+		return super.isValid && this.languages.length > 0;
+	}
 
 	get language(): string{
 		return this.config.language
@@ -54,7 +58,7 @@ export class TitleDbMetadataProvider extends MetadataProvider<'titledb'>{
 		void this.saveConfig();
 
 		if(current != this.language)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	private getDefaultLanguage(){
@@ -134,17 +138,7 @@ export class TitleDbMetadataProvider extends MetadataProvider<'titledb'>{
 		await call<[string], void>('titledb_get_language', language);
 	}
 
-	override test(appId: number, external?: boolean): Promise<boolean> {
-		if(!this.languages.length)
-			return Promise.resolve(false);
-		else
-			return super.test(appId, external);
-	}
-
 	async provide(appId: number): Promise<MetadataData | undefined> {
-		if(!this.languages.length)
-			return undefined;
-
 		const resolved = await this.resolve(appId, true);
 		if (!resolved)
 			return undefined;

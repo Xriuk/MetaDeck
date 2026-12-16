@@ -40,6 +40,10 @@ export class FlathubMetadataProvider extends MetadataProvider<"flathub">{
 
 	private languages: string[] = [];
 
+	override get isValid(): boolean {
+		return super.isValid && this.languages.length > 0;
+	}
+
 	get language(): string{
 		return this.config.language
 			?? this.getDefaultLanguage();
@@ -51,7 +55,7 @@ export class FlathubMetadataProvider extends MetadataProvider<"flathub">{
 		void this.saveConfig();
 
 		if(current != this.language)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	private getDefaultLanguage(){

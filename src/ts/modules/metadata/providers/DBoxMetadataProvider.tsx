@@ -21,7 +21,7 @@ type DBoxLocalization = {
 };
 
 export interface DBoxMetadataProviderConfig extends ProviderConfig<'xenia_marketplace'>{
-	// COUNTRY.language: en-us, it-it, only some available
+	// en-us, it-it, only some available
 	language: string | null; // null will try to guess or fallback to english
 }
 
@@ -35,10 +35,14 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 
 	logger = new Logger(this.identifier);
 
-	private languages: string[] = [];
+	private languages: Record<string, string> = {};
 
 	override get enabled(){
 		return false;
+	}
+
+	override get isValid(): boolean {
+		return super.isValid && Object.keys(this.languages).length > 0;
 	}
 
 	get language(): string{
@@ -52,7 +56,7 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 		void this.saveConfig();
 
 		if(current != this.language)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	private getDefaultLanguage(){
@@ -60,20 +64,20 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 		
 		// Try matching a simple country/language code (it-it, fr-fr, de-de, ...)
 		let language = lang.toLowerCase() + "-" + lang.toLowerCase();
-		if(this.languages.includes(language))
+		if(this.languages[language])
 			return language;
 
 		// Try matching specific cases 
 		if(lang === "es419")
 			lang = "es"; // Will match the first non Spain-Spanish below
 		else if(lang === "ptBr"){
-			if(this.languages.includes("pt-br"))
+			if(this.languages["pt-br"])
 				return "pt-br";
 			else
 				lang = "pt"; // Will match the first non Portugal-Portuguese below
 		}
 		else if(lang === "zhCn"){
-			if(this.languages.includes("zh-cn"))
+			if(this.languages["zh-cn"])
 				return "zh-cn";
 			else
 				lang = "zh" as any; // Will match the first non China-Chinese below
@@ -82,22 +86,23 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 			lang = "zh" as any; // Will match the first non China-Chinese below
 
 		// Try matching just the language (except english)
+		let languages = Object.keys(this.languages);
 		if(lang !== "en"){
-			language = this.languages.find(l => l.startsWith(lang + "-"))!;
+			language = languages.find(l => l.startsWith(lang + "-"))!;
 			if(language)
 				return language;
 		}
 
-		if(this.languages.includes("en-us"))
+		if(this.languages["en-us"])
 			return "en-us";
-		else if(this.languages.includes("en-gb"))
+		else if(this.languages["en-gb"])
 			return "en-gb";
 		else{
-			language = this.languages.find(l => l.startsWith("en-"))!;
+			language = languages.find(l => l.startsWith("en-"))!;
 			if(language)
 				return language;
 			else
-				return this.languages[0];
+				return languages[0];
 		}
 	}
 
@@ -114,14 +119,10 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 			locale: string;
 			language: string;
 		}[] = await response.json();
-		this.languages = languages.map(l => l.locale);
-	}
-
-	override test(appId: number, external?: boolean): Promise<boolean> {
-		if(!this.languages.length)
-			return Promise.resolve(false);
-		else
-			return super.test(appId, external);
+		this.languages = {};
+		for(let language of languages){
+			this.languages[language.locale] = language.language;
+		}
 	}
 
 	private getLocalized(
@@ -147,9 +148,6 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 	}
 
 	async provide(appId: number): Promise<MetadataData | undefined> {
-		if(!this.languages.length)
-			return undefined;
-
 		const details = await getAppDetails(appId);
 		if (!details)
 			return undefined;
@@ -235,6 +233,8 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 		const { loadingData } = useMetaDeckState();
 		const [language, setLanguage] = useState(this.config.language);
 
+		const languages = Object.keys(this.languages);
+
 		const languageTitle = (language: string) => {
 			// getDefaultLanguage can return undefined if no language was loaded
 			if(!language)
@@ -255,8 +255,9 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 			else
 				finalLanguage = lang;
 
-			return (isValidLanguage(finalLanguage) ? getLanguageTitle(finalLanguage) : finalLanguage) +
-				(this.languages.filter(l => l.startsWith(lang + "-") || l.endsWith("-" + country)).length > 1 ? ` (${country.toUpperCase()})` : "");
+			return (isValidLanguage(finalLanguage) ? getLanguageTitle(finalLanguage) : 
+					(this.languages[finalLanguage] ?? finalLanguage)) +
+				(languages.filter(l => l.startsWith(lang + "-") || l.endsWith("-" + country)).length > 1 ? ` (${country.toUpperCase()})` : "");
 		};
 
 		return (
@@ -267,7 +268,7 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 					childrenContainerWidth={'fixed'}>
 					<Dropdown
 						rgOptions={getAutoLanguageOptions(languageTitle(this.getDefaultLanguage()))
-							.concat(this.languages
+							.concat(languages
 								.map(l => ({ data: l, label: languageTitle(l) }))
 								.sort((a, b) => a.label.localeCompare(b.label)))}
 						selectedOption={language}

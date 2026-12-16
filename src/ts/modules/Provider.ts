@@ -195,7 +195,7 @@ export abstract class Provider<
 		return this.module.saveCache();
 	}
 
-	clearModuleCache(){
+	clearModuleProviderCache(){
 		// Not re-fetching because there might be a lot of entries, they will be fetched as needed
 		return this.module.clearProviderCache(this.identifier);
 	}

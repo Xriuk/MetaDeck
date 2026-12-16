@@ -123,7 +123,7 @@ export abstract class PlayStationAchievementsProvider<
 		void this.saveConfig();
 
 		if(current != this.language)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 
@@ -137,7 +137,7 @@ export abstract class PlayStationAchievementsProvider<
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	get trophySets(): boolean{
@@ -150,7 +150,7 @@ export abstract class PlayStationAchievementsProvider<
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	get trophySetsSinglePlatinum(): boolean{
@@ -163,7 +163,7 @@ export abstract class PlayStationAchievementsProvider<
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	get trophyGroups(): boolean{
@@ -176,7 +176,7 @@ export abstract class PlayStationAchievementsProvider<
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 
@@ -190,7 +190,7 @@ export abstract class PlayStationAchievementsProvider<
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	get dlcOverrides(): IDDictionary{
@@ -204,7 +204,7 @@ export abstract class PlayStationAchievementsProvider<
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 

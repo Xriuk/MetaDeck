@@ -167,7 +167,7 @@ export abstract class Module<
 		if(this.excludedApps.includes(appId))
 			return;
 
-		const overview = appStore.GetAppOverviewByAppID(appId)
+		const overview = appStore.GetAppOverviewByAppID(appId);
 		if (overview.app_type == SteamAppTypeShortcut)
 			await this.applyApp(overview, await getAppDetails(appId));
 	}
@@ -283,10 +283,14 @@ export abstract class Module<
 		}
 	}
 
-	protected getCachedData(appId: number): Data | undefined{
-		return this.data[appId]
-			?? this.notCachedData[appId]
-			?? undefined;
+	protected getCachedData(appId: number): Data | null | undefined{
+		if(this.data[appId] !== undefined)
+			return this.data[appId];
+		
+		if(this.notCachedData[appId] !== undefined)
+			return this.notCachedData[appId];
+
+		return undefined;
 	}
 
 	public fetchData(appId: number): Data | undefined{
@@ -301,7 +305,7 @@ export abstract class Module<
 			if (!this.hasCachedData(appId))
 				void this.fetchDataAsync(appId);
 
-			return this.getCachedData(appId);
+			return this.getCachedData(appId) ?? undefined;
 		}
 		catch (e: any){
 			this.handleError(e);
@@ -398,7 +402,7 @@ export abstract class Module<
 
 			await this.apply(appId);
 
-			return this.getCachedData(appId);
+			return this.getCachedData(appId) ?? undefined;
 		}
 		catch (e: any){
 			this.handleError(e);
@@ -449,7 +453,7 @@ export abstract class Module<
 
 			await this.apply(appId);
 
-			return this.getCachedData(appId);
+			return this.getCachedData(appId) ?? undefined;
 		}
 		catch (e: any){
 			this.handleError(e);

@@ -86,7 +86,7 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 
 		if(current != this.languageSet){
 			void this.setLanguage();
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 		}
 	}
 	
@@ -100,7 +100,7 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 
 		if(current != this.language){
 			void this.setLanguage();
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 		}
 	}
 
@@ -114,7 +114,7 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	private async retrieveRefreshToken(code: string, silent = false): Promise<void>{

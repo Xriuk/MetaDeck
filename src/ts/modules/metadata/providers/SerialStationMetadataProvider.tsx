@@ -41,7 +41,7 @@ export type SerialStationStoreProducts = {
 };
 
 export interface SerialStationMetadataProviderConfig extends ProviderConfig<'rpcs3' | 'shadps4'>{
-	// COUNTRY.language: en-US, it-IT, only some available
+	// https://www.playstation.com/country-selector/index.html (en-US, it-IT, only some available)
 	language: string | null; // null will try to guess or fallback to english
 }
 
@@ -57,10 +57,14 @@ export class SerialStationMetadataProvider extends MetadataProvider<'serialstati
 
 	logger = new Logger(this.identifier);
 
-	private languages: string[] = [];
+	private languages: Record<string, string> = {};
 
 	override get enabled(){
 		return false;
+	}
+	
+	override get isValid(): boolean {
+		return super.isValid && Object.keys(this.languages).length > 0;
 	}
 
 	get language(): string{
@@ -74,7 +78,7 @@ export class SerialStationMetadataProvider extends MetadataProvider<'serialstati
 		void this.saveConfig();
 
 		if(current != this.language)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	private getDefaultLanguage(){
@@ -82,49 +86,50 @@ export class SerialStationMetadataProvider extends MetadataProvider<'serialstati
 		
 		// Try matching a simple country/language code (it-IT, fr-FR, de-DE, ...)
 		let language = lang.toLowerCase() + "-" + lang.toUpperCase();
-		if(this.languages.includes(language))
+		if(this.languages[language])
 			return language;
 
 		// Try matching specific cases 
 		if(lang === "es419")
 			lang = "es"; // Will match the first non Spain-Spanish below
 		else if(lang === "ptBr"){
-			if(this.languages.includes("pt-BR"))
+			if(this.languages["pt-BR"])
 				return "pt-BR";
 			else
 				lang = "pt"; // Will match the first non Portugal-Portuguese below
 		}
 		else if(lang === "zhCn"){
-			if(this.languages.includes("zh-CN"))
+			if(this.languages["zh-CN"])
 				return "zh-CN";
 			else
 				lang = "zh" as any; // Will match the first non China-Chinese below
 		}
 		else if(lang === "zhTw"){
-			if(this.languages.includes("zh-TW"))
+			if(this.languages["zh-TW"])
 				return "zh-TW";
 			else
 				lang = "zh" as any; // Will match the first non China-Chinese below
 		}
 
 		// Try matching just the language (except english)
+		let languages = Object.keys(this.languages);
 		if(lang !== "en"){
-			language = this.languages.find(l => l.startsWith(lang + "-"))!;
+			language = languages.find(l => l.startsWith(lang + "-"))!;
 			if(language)
 				return language;
 		}
 
 		// Default to english or the first
-		if(this.languages.includes("en-US"))
+		if(this.languages["en-US"])
 			return "en-US";
-		else if(this.languages.includes("en-GB"))
+		else if(this.languages["en-GB"])
 			return "en-GB";
 		else{
-			language = this.languages.find(l => l.startsWith("en-"))!;
+			language = languages.find(l => l.startsWith("en-"))!;
 			if(language)
 				return language;
 			else
-				return this.languages[0];
+				return languages[0];
 		}
 	}
 
@@ -160,20 +165,20 @@ export class SerialStationMetadataProvider extends MetadataProvider<'serialstati
 		// zh-hans-hk and chs-hk all map to zh-CN (simplified)
 		// zh-hant-hk and cht-hk all map to zh-HK (traditional)
 		// zh-hant-tw maps to zh-TW (traditional)
-		let languagesSet = new Set<string>();
+		this.languages = {};
 		languagesLists.forEach(list => {
 			for(let langNode of list.children){
 				if(langNode.nodeName !== 'LI')
 					continue;
 
-				let url = langNode.firstElementChild;
+				let url = langNode.firstElementChild as HTMLAnchorElement;
 				if(url?.nodeName !== 'A')
 					continue;
 
 				// https://www.playstation.com/zh-hans-cn/
 				// zh-hans-cn/
 				// zh-hans-cn
-				let locale = (url as HTMLAnchorElement).getAttribute("href")!
+				let locale = url.getAttribute("href")!
 					.replace("https://www.playstation.com/", '')
 					.replace('/', '')
 					.replace('zh-hant-', 'zh-')
@@ -181,22 +186,15 @@ export class SerialStationMetadataProvider extends MetadataProvider<'serialstati
 
 				// Map simplified chinese
 				if(locale.startsWith('zh-hans-') || locale.startsWith('chs-') || locale.endsWith("-cn"))
-					languagesSet.add("zh-CN");
+					locale = "zh-CN";
 				else
-					languagesSet.add(locale.substring(0, 2) + "-" + locale.substring(3).toUpperCase());
+					locale = locale.substring(0, 2) + "-" + locale.substring(3).toUpperCase();
+
+				this.languages[locale] = url.textContent;
 			}
 		});
-		
-		this.languages = Array.from(languagesSet);
 
 		this.logger.debug("Languages", this.languages);
-	}
-
-	override test(appId: number, external?: boolean): Promise<boolean> {
-		if(!this.languages.length)
-			return Promise.resolve(false);
-		else
-			return super.test(appId, external);
 	}
 
 	private getLocalized(
@@ -236,9 +234,6 @@ export class SerialStationMetadataProvider extends MetadataProvider<'serialstati
 	}
 
 	async provide(appId: number): Promise<MetadataData | undefined> {
-		if(!this.languages.length)
-			return undefined;
-
 		const details = await getAppDetails(appId);
 		if (!details)
 			return undefined;
@@ -391,6 +386,8 @@ export class SerialStationMetadataProvider extends MetadataProvider<'serialstati
 		const { loadingData } = useMetaDeckState();
 		const [language, setLanguage] = useState(this.config.language);
 
+		const languages = Object.keys(this.languages);
+
 		const languageTitle = (language: string) => {
 			// getDefaultLanguage can return undefined if no language was loaded
 			if(!language)
@@ -411,8 +408,9 @@ export class SerialStationMetadataProvider extends MetadataProvider<'serialstati
 			else
 				finalLanguage = lang;
 
-			return (isValidLanguage(finalLanguage) ? getLanguageTitle(finalLanguage) : finalLanguage) +
-				(this.languages.filter(l => l.startsWith(lang + "-") || l.endsWith("-" + country)).length > 1 ? ` (${country})` : "");
+			return (isValidLanguage(finalLanguage) ? getLanguageTitle(finalLanguage) :
+					(this.languages[finalLanguage] ?? finalLanguage)) +
+				(languages.filter(l => l.startsWith(lang + "-") || l.endsWith("-" + country)).length > 1 ? ` (${country})` : "");
 		};
 
 		return (
@@ -423,7 +421,7 @@ export class SerialStationMetadataProvider extends MetadataProvider<'serialstati
 					childrenContainerWidth={'fixed'}>
 					<Dropdown
 						rgOptions={getAutoLanguageOptions(languageTitle(this.getDefaultLanguage()))
-							.concat(this.languages
+							.concat(languages
 								.map(l => ({ data: l, label: languageTitle(l) }))
 								.sort((a, b) => a.label.localeCompare(b.label)))}
 						selectedOption={language}

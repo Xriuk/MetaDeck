@@ -52,7 +52,7 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 
 	logger: Logger = new Logger(this.identifier);
 
-	private languages: string[] = [];
+	private languages: Record<string, string> = {};
 
 	override get enabled(){
 		return false;
@@ -68,6 +68,10 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 
 		return this._steamProvider;
 	}
+	
+	override get isValid(): boolean {
+		return super.isValid && Object.keys(this.languages).length > 0;
+	}
 
 	get language(): string{
 		return this.config.language
@@ -80,7 +84,7 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 		void this.saveConfig();
 
 		if(current != this.language)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	private getDefaultLanguage(){
@@ -88,25 +92,26 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 		
 		// Try matching a simple country/language code (it-IT, fr-FR, de-DE, ...)
 		let language = lang.toLowerCase() + "-" + lang.toUpperCase();
-		if(this.languages.includes(language))
+		if(this.languages[language])
 			return language;
 
 		// Try matching specific cases
 		if(lang === "zhCn"){
-			if(this.languages.includes("zh-Hans"))
+			if(this.languages["zh-Hans"])
 				return "zh-Hans";
 		}
 
 		// Try matching just the language
-		language = this.languages.find(l => l.startsWith(lang.toLowerCase() + "-"))!;
+		let languages = Object.keys(this.languages);
+		language = languages.find(l => l.startsWith(lang.toLowerCase() + "-"))!;
 		if(language)
 			return language;
 
 		// Default to english or the first
-		if(this.languages.includes("en-US"))
+		if(this.languages["en-US"])
 			return "en-US";
 		else
-			return this.languages[0];
+			return languages[0];
 	}
 
 	override async mount(): Promise<void>{
@@ -125,7 +130,7 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 		const parser = new DOMParser();
 		const doc = parser.parseFromString(body, "text/html");
 
-		this.languages = [];
+		this.languages = {};
 		for(let rowNode of doc.body.children){
 			if(rowNode.nodeName !== 'LI')
 				continue;
@@ -133,23 +138,13 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 			// langAndCurrency.changeLanguage('en-US')
 			let attr = rowNode.getAttribute("ng-click");
 			if(attr)
-				this.languages.push(removeAfterAndIncluding(removeBeforeAndIncluding(attr, "('"), "')").trim());
+				this.languages[removeAfterAndIncluding(removeBeforeAndIncluding(attr, "('"), "')").trim()] = rowNode.textContent;
 		}
 
 		this.logger.debug("Languages", this.languages);
 	}
 
-	override test(appId: number, external?: boolean): Promise<boolean> {
-		if(!this.languages.length)
-			return Promise.resolve(false);
-		else
-			return super.test(appId, external);
-	}
-
 	provide(appId: number): Promise<MetadataData | undefined>{
-		if(!this.languages.length)
-			return Promise.resolve(undefined);
-
 		return this.throttle<MetadataData | undefined>(async () => {
 			const details = await getAppDetails(appId);
 			if (!details)
@@ -264,7 +259,8 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 			else
 				finalLanguage = lang;
 
-			return isValidLanguage(finalLanguage) ? getLanguageTitle(finalLanguage) : finalLanguage;
+			return isValidLanguage(finalLanguage) ? getLanguageTitle(finalLanguage) :
+				(this.languages[finalLanguage] ?? finalLanguage);
 		};
 
 		return (
@@ -277,7 +273,7 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 					childrenContainerWidth={'fixed'}>
 					<Dropdown
 						rgOptions={getAutoLanguageOptions(languageTitle(this.getDefaultLanguage()))
-							.concat(this.languages
+							.concat(Object.keys(this.languages)
 								.map(l => ({ data: l, label: languageTitle(l) }))
 								.sort((a, b) => a.label.localeCompare(b.label)))}
 						selectedOption={language}

@@ -66,7 +66,9 @@ export function isEmulator(launchCommand: string){
 
 		isFlycast(launchCommand) ||
 		
-		isRetroArch(launchCommand);
+		isRetroArch(launchCommand) ||
+		
+		isScummVM(launchCommand);
 }
 export function isEmulatedGame(launchCommand: string){
 	return romRegex.test(launchCommand) || isVita3KGame(launchCommand);
@@ -258,6 +260,10 @@ export function isFlycastGame(launchCommand: string){
 
 export function isRetroArch(launchCommand: string){
 	return launchCommand.includes("/retroarch.sh");
+}
+
+export function isScummVM(launchCommand: string){
+	return launchCommand.includes("/scummvm.sh");
 }
 
 export function isFlatpakApp(launchCommand: string){

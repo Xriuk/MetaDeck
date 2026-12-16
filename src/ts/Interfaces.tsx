@@ -4,13 +4,11 @@ import languages from "./translations";
 import {FaAmazon, FaRocket, FaTrash} from "react-icons/fa";
 import type { SteamAppAchievement, SteamAppDetails } from "./SteamTypes";
 import type { Provider } from "./modules/Provider";
-import { DialogControlsSection, Field, IconsModule } from "@decky/ui";
+import { DialogControlsSection, Field } from "@decky/ui";
 import { Markdown } from "./markdown";
 import { t } from "./useTranslations";
 import React from "react";
 import type { GameFrameRateDevices } from "./modules/compatdata/CompatdataModule";
-
-IconsModule
 
 export interface EntryData{
 	title: string;

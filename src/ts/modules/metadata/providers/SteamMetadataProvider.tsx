@@ -47,7 +47,7 @@ export class SteamMetadataProvider extends FuzzySearchMetadataProvider<"steam">{
 		void this.saveConfig();
 
 		if(current != this.language)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	private getDefaultLanguage(): Language{

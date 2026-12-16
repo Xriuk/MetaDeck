@@ -75,7 +75,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	get achievementTypes(): boolean
@@ -90,7 +90,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	get parentSets(): boolean
@@ -105,7 +105,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	get subsets(): boolean
@@ -120,7 +120,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	get subsetsSets(): boolean | null
@@ -135,7 +135,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	get gameInfo(): RetroAchievementsAchievementsProviderCache['game_info']

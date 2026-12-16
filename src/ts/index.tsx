@@ -4,7 +4,7 @@ import { name } from "@decky/manifest"
 import {FaDatabase} from "react-icons/fa";
 import Logger from "./logger";
 import {MetaDeckComponent} from "./MetaDeckComponent";
-import {AppDetailsStore, AppStore} from "./SteamTypes";
+import {AppDetailsStore, AppStore, type CollectionStore} from "./SteamTypes";
 import {Mounts} from "./System";
 import {MetaDeckState, MetaDeckStateContext, MetaDeckStateContextProvider} from "./MetaDeckState";
 import {EventBus} from "./events";
@@ -19,9 +19,13 @@ declare global
 {
 	// @ts-ignore
 	let SteamClient: SteamClient;
+
 	let appStore: AppStore;
+
 	// @ts-ignore
 	let appDetailsStore: AppDetailsStore;
+
+	let collectionStore: CollectionStore;
 
 	/*
 	Versions scraped
@@ -39,9 +43,7 @@ declare global
 		SetCachedDataForApp<TCacheKey extends keyof CachedAppDetails>(app_id: number, field: TCacheKey, version: number, data: CachedAppDetails[TCacheKey]['data'] | undefined): void;
 	}
 
-	// let collectionStore: CollectionStore;
-	interface PluginLoader
-	{
+	interface PluginLoader{
 		plugins: Plugin[];
 	}
 

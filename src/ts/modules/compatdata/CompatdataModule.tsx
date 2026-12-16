@@ -23,6 +23,7 @@ import { CemuCompatdataProvider, type CemuCompatdataProviderCache, type CemuComp
 import { type ShadPS4CompatdataProviderConfig, type ShadPS4CompatdataProviderCache, ShadPS4CompatdataProvider } from "./providers/ShadPS4CompatdataProvider";
 import { EmulationGeneralWikiCompatdataProvider, type EmulationGeneralWikiCompatdataProviderCache, type EmulationGeneralWikiCompatdataProviderConfig } from "./providers/EmulationGeneralWikiCompatdataProvider";
 import { Vita3KCompatdataProvider, type Vita3KCompatdataProviderCache, type Vita3KCompatdataProviderConfig } from "./providers/Vita3KCompatdataProvider";
+import { AppsCompatdataProvider, type AppsCompatdataProviderCache, type AppsCompatdataProviderConfig } from "./providers/AppsCompatdataProvider";
 
 //const SteamDeckIcon = IconsModule && Object.entries(IconsModule)?.find(icon => icon[0] === "SteamPal")?.[1] as FC<SVGAttributes<SVGElement>>;
 //const SteamMachineIcon = IconsModule && Object.entries(IconsModule)?.find(icon => icon[0] === "SteamMachineIcon")?.[1] as FC<SVGAttributes<SVGElement>>;
@@ -47,7 +48,6 @@ type GetGameFrameRateStatsType = {
 
 export interface CompatdataConfig extends ModuleConfig<CompatdataProviderConfigs>{
 	verified: boolean;
-	hide_unknown: boolean;
 	notes: boolean;
 	test_results: boolean;
 	date: boolean; // True to display last updated date
@@ -67,6 +67,7 @@ export interface CompatdataProviderConfigs{
 	dolphin: DolphinCompatdataProviderConfig;
 	cemu: CemuCompatdataProviderConfig;
 	emulationgeneralwiki: EmulationGeneralWikiCompatdataProviderConfig;
+	apps: AppsCompatdataProviderConfig;
 }
 
 export interface CompatdataProviderCaches{
@@ -79,6 +80,7 @@ export interface CompatdataProviderCaches{
 	dolphin: DolphinCompatdataProviderCache;
 	cemu: CemuCompatdataProviderCache;
 	emulationgeneralwiki: EmulationGeneralWikiCompatdataProviderCache;
+	apps: AppsCompatdataProviderCache;
 }
 
 export class CompatdataModule extends Module<"compatdata", CompatdataProvider<any>>{
@@ -99,11 +101,16 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 		// Fuzzy search
 		new CemuCompatdataProvider(this),
 		new EmulationGeneralWikiCompatdataProvider(this),
-		new EmuDeckCompatdataProvider(this)
+		new EmuDeckCompatdataProvider(this),
+		// Specific
+		new AppsCompatdataProvider(this)
 	];
 
 	override async removeCache(appId: number): Promise<void> {
 		await super.removeCache(appId);
+
+		const overview = appStore.GetAppOverviewByAppID(appId);
+		overview.steam_hw_compat_category_packed
 
 		// Remove frame rate cache
 		this.state.queryCache.invalidateQueries({
@@ -114,6 +121,7 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 	addMounts(mounts: Mounts): void{
 		const module = this;
 
+		// Patched by Metadata module
 		mounts.addPatchMount({
 			patch(): Patch{
 				return afterPatch(
@@ -144,7 +152,7 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 				const details: SteamAppDetails = ret.props.children.props.details;
 
 				if (overview.app_type == SteamAppTypeShortcut && !module.excludedApps.includes(overview.appid))
-					void module.applyApp(overview, details)
+					void module.applyApp(overview, details);
 
 				return ret;
 			});
@@ -231,14 +239,15 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 		});
 	}
 
-	private computeCompatCategories(data?: CompatdataData): Required<Pick<CompatdataData, 'deck_compat_category' | 'machine_compat_category' | 'frame_compat_category' | 'os_compat_category'>>{
+	private computeCompatCategories(data?: CompatdataData | null): Required<Pick<CompatdataData, 'deck_compat_category' | 'machine_compat_category' | 'frame_compat_category' | 'os_compat_category'>>{
 		let deck_category = data?.deck_compat_category ?? SteamDeckCompatCategory.UNKNOWN;
 		let machine_category = data?.machine_compat_category ?? deck_category;
 		let frame_category = data?.frame_compat_category ?? SteamDeckCompatCategory.UNKNOWN;
 
 		// Steam OS gets max of deck/machine/frame, PLAYABLE appears to be the max for Steam OS, so we cap it
-		let os_category: SteamDeckCompatCategory = data?.os_compat_category
-			?? Math.min(Math.max(deck_category, machine_category, frame_category), SteamDeckCompatCategory.PLAYABLE);
+		let os_category: SteamDeckCompatCategory = Math.min(
+			data?.os_compat_category ?? Math.max(deck_category, machine_category, frame_category),
+			SteamDeckCompatCategory.PLAYABLE);
 		
 		return {
 			deck_compat_category: deck_category,
@@ -291,21 +300,6 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 		void this.saveConfig();
 	}
 
-	get hideUnknown(): boolean
-	{
-		return this.config.hide_unknown;
-	}
-
-	set hideUnknown(verified: boolean)
-	{
-		let current = this.hideUnknown;
-		this.config.hide_unknown = verified;
-		void this.saveConfig();
-
-		if(current != this.hideUnknown)
-			void this.clearCache();
-	}
-
 	get notes(): boolean
 	{
 		return this.config.notes;
@@ -344,7 +338,6 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 	override settingsComponent = () => {
 		const { loadingData } = useMetaDeckState();
 		const [verified, setVerified] = useState(this.verified);
-		const [hideUnknown, setHideUnknown] = useState(this.hideUnknown);
 		const [notes, setNotes] = useState(this.notes);
 		const [testResults, setTestResults] = useState(this.testResults);
 		const [date, setDate] = useState(this.date);
@@ -360,21 +353,6 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 							onChange={(checked) => {
 								setVerified(checked);
 								this.verified = checked;
-							}}/>
-					</Field>
-					<Field
-						label={t("compatdataSettingsHideUnknown")}
-						description={!verified ?
-							t("settingsDependencyNotMet")
-								.replace("{setting1}", t("compatdataSettingsHideUnknown"))
-								.replace("{setting2}", t("compatdataSettingsVerified")) :
-							t("compatdataSettingsHideUnknownDesc")}>
-						<Toggle
-							value={hideUnknown}
-							disabled={loadingData.loading || !verified}
-							onChange={(checked) => {
-								setHideUnknown(checked);
-								this.hideUnknown = checked;
 							}}/>
 					</Field>
 					<Field
@@ -431,8 +409,6 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 			return Promise.resolve();
 
 		const categories = this.computeCompatCategories(this.getCachedData(overview.appid));
-		if(this.hideUnknown && Object.values(categories).every(c => c === SteamDeckCompatCategory.UNKNOWN))
-			return Promise.resolve();
 
 		// 32 bit (uint): ... | Steam Frame (2) | Steam Machine (2) | Steam OS (2) | ??? (2) | Steam Deck (2)
 		overview.steam_hw_compat_category_packed =
@@ -459,7 +435,9 @@ export class CompatdataModule extends Module<"compatdata", CompatdataProvider<an
 			['vecSteamFrameCompatTestResults', 'frame_test_results']
 		] as const);
 
-		let date = this.date && compatdata.date ? new Date(compatdata.date).toISOString().split('T')[0] : undefined;
+		let date = this.date && compatdata.date ?
+			new Date(compatdata.date).toISOString().split('T')[0] :
+			undefined;
 
 		// Test results
 		// Date

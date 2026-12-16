@@ -77,6 +77,10 @@ export class GameTDBMetadataProvider extends MetadataProvider<"gametdb">{
 	gametdb_get_db = callable<[string]>("gametdb_get_db");
 	gametdb_get_entry = callable<[string, string], string | null>("gametdb_get_entry");
 
+	override get isValid(): boolean {
+		return super.isValid && this.languages.length > 0;
+	}
+
 	get language(): string{
 		return this.config.language
 			?? this.getDefaultLanguage();
@@ -88,7 +92,7 @@ export class GameTDBMetadataProvider extends MetadataProvider<"gametdb">{
 		void this.saveConfig();
 
 		if(current != this.language)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	private getDefaultLanguage(){
@@ -171,17 +175,7 @@ export class GameTDBMetadataProvider extends MetadataProvider<"gametdb">{
 		return locale?.[1];
 	}
 
-	override test(appId: number, external?: boolean): Promise<boolean> {
-		if(!this.languages.length)
-			return Promise.resolve(false);
-		else
-			return super.test(appId, external);
-	}
-
 	async provide(appId: number): Promise<MetadataData | undefined>{
-		if(!this.languages.length)
-			return undefined;
-
 		const details = await getAppDetails(appId);
 		if (!details)
 			return undefined;

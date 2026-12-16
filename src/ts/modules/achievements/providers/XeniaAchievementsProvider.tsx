@@ -184,7 +184,7 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 		void this.saveConfig();
 
 		if(current != this.language)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	get openXBLApiKey(): string{
@@ -209,7 +209,7 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	get descriptionLocked(): boolean | null
@@ -224,7 +224,7 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 
@@ -242,7 +242,7 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	get dlcs(): boolean
@@ -257,7 +257,7 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	get titleUpdates(): boolean | null
@@ -272,7 +272,7 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 
@@ -290,7 +290,7 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	get taHideUnachievable(): boolean
@@ -307,7 +307,7 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	get taFuzziness(): number{
@@ -358,7 +358,7 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 	get dlcOverrides(): IDDictionary{
@@ -372,7 +372,7 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 		void this.saveConfig();
 
 		if(current != data)
-			void this.clearModuleCache();
+			void this.clearModuleProviderCache();
 	}
 
 
