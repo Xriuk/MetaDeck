@@ -420,7 +420,7 @@ export class EAAppAchievementsProvider extends AchievementsProvider<'eaapp'>{
 		};
 		void refresh();
 
-		const markdown = t("eaAppApiKeyInstructions")
+		const markdown = t("eaAppCookieInstructions")
 			.replace("{eaUrl}", `[accounts.ea.com](${authUrl})`)
 			.replace("{homeUrl}", `[ea.com](${homeUrl})`)
 			.replace("{devUrl}", `[developer.mozilla.org](${devUrl})`);

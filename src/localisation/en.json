@@ -30,7 +30,7 @@
 	"detectedUser": "Detected User",
 	"dlcsPath": "DLCs Path",
 	"eaAppCookie": "Cookie {name}",
-	"eaAppApiKeyInstructions": "To get your cookies, go to {eaUrl} and log in to your account. In the same browser, visit {homeUrl}. Then you will have to open the Developer Tools (you can check how to do it depending on your browser here {devUrl}), and then you will have to go to Storage (Firefox) or Application (Chrome or Edge) tab and scroll to the Cookies section. You can copy the cookie values by double clicking them and paste them above.",
+	"eaAppCookieInstructions": "To get your cookies, go to {eaUrl} and log in to your account. In the same browser, visit {homeUrl}. Then you will have to open the Developer Tools (you can check how to do it depending on your browser here {devUrl}), and then you will have to go to Storage (Firefox) or Application (Chrome or Edge) tab and scroll to the Cookies section. You can copy the cookie values by double clicking them and paste them above.",
 	"error": "Error",
 	"foundAchievements": "{num} achievements",
 	"foundAchievementsSets": "{num1} achievements across {num2} sets",
