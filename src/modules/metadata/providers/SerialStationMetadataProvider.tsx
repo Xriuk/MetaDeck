@@ -58,10 +58,6 @@ export class SerialStationMetadataProvider extends MetadataProvider<'serialstati
 	logger = new Logger(this.identifier);
 
 	private languages: Record<string, string> = {};
-
-	override get enabled(){
-		return false;
-	}
 	
 	override get isValid(): boolean {
 		return super.isValid && Object.keys(this.languages).length > 0;

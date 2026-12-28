@@ -90,15 +90,8 @@ export abstract class PlayStationAchievementsProvider<
 
 	protected abstract psnAccounts: string[];
 
-	private _rawgProvider?: RAWGMetadataProvider;
 	get rawgProvider(): RAWGMetadataProvider{
-		if(!this._rawgProvider){
-			this._rawgProvider = this.state.modules.metadata.providers.find(p => p instanceof RAWGMetadataProvider);
-			if(!this._rawgProvider)
-				this._rawgProvider = new RAWGMetadataProvider(this.state.modules.metadata);
-		}
-
-		return this._rawgProvider;
+		return this.state.modules.metadata.providers.find(p => p instanceof RAWGMetadataProvider)!;
 	}
 
 	abstract get titleIdResolver(): MultiIdSerialStationResolver<Identifier>;
@@ -318,7 +311,7 @@ export abstract class PlayStationAchievementsProvider<
 				const rawgAchievements = await this.rawgProvider.getAchievementsForGame(appId);
 
 				// If we have trophies we'll need to match them with local ones, but we need english titles
-				if(rawgAchievements?.some(a => a.image?.includes("rawg.io"))){
+				if(rawgAchievements?.length){
 					let trophiesNames: Record<string, Record<string, string>> = {}; // trophyId: { English name: trophy id ("001", "002") }
 					if(this.language === 'en' || this.language === 'gb'){
 						for(let trophyId of notCached){
@@ -353,27 +346,25 @@ export abstract class PlayStationAchievementsProvider<
 						this.logger.debug("Matching RAWG achievements with trophy names", rawgAchievements, trophiesNames);
 
 						for(let trophyId of notCached){
-							let setTrophies = !trophies[trophyId].rarity;
-							if(setTrophies)
+							let setRarity = !trophies[trophyId].rarity;
+							if(setRarity)
 								trophies[trophyId].rarity = [];
 							for(let achievement of rawgAchievements){
-								// Skip images not hosted on RAWG
-								if(!achievement.image?.includes("rawg.io"))
-									continue;
-
 								let trophyTrophyId = trophiesNames[trophyId][achievement.name];
 
 								if(!trophyTrophyId)
 									continue;
 
-								if(setTrophies){
+								if(setRarity){
 									trophies[trophyId].rarity!.push({
 										trophyId: parseInt(trophyTrophyId, 10),
 										trophyEarnedRate: achievement.percent
 									});
 								}
 
-								trophies[trophyId].trophies.find(t => t.id === trophyTrophyId)!.icon = achievement.image;
+								// Skip images not hosted on RAWG
+								if(achievement.image?.includes("rawg.io"))
+									trophies[trophyId].trophies.find(t => t.id === trophyTrophyId)!.icon = achievement.image;
 							}
 						}
 

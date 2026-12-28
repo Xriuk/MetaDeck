@@ -5,8 +5,8 @@ import type { Mounts } from "../../System";
 import { t } from "../../useTranslations";
 import { Module, type ModuleCache, type ModuleConfig } from "../Module";
 import type { AchievementsProvider } from "./AchievementsProvider";
-import { afterPatch, beforePatch, callOriginal, DialogControlsSection, Field, findModuleExport, replacePatch, Toggle, type Patch } from "@decky/ui";
-import type { AllAchievements, AppData, GlobalAchievements, Hook, SteamAppDetails, SteamAppOverview } from "../../SteamTypes";
+import { afterPatch, beforePatch, callOriginal, DialogControlsSection, Field, findModuleExport, replacePatch, Toggle, type Patch, Router } from "@decky/ui";
+import type { AppData, Hook, SteamAppDetails, SteamAppOverview } from "../../SteamTypes";
 import { grayScaleIcon, stateTransaction } from "../../util";
 import { useMetaDeckState, type CacheEvent } from "../../MetaDeckState";
 import { useState } from "react";
@@ -20,6 +20,7 @@ import dlcRibbon from '../../../assets/dlc-ribbon.png';
 import { ShadPS4AchievementsProvider, type ShadPS4AchievementsProviderCache, type ShadPS4AchievementsProviderConfig } from "./providers/ShadPS4AchievementsProvider";
 import { cloneDeep } from "lodash-es";
 import { Vita3KAchievementsProvider, type Vita3KAchievementsProviderCache, type Vita3KAchievementsProviderConfig } from "./providers/Vita3KAchievementsProvider";
+import { EAAppAchievementsProvider, type EAAppAchievementsProviderCache, type EAAppAchievementsProviderConfig } from "./providers/EAAppAchievementsProvider";
 
 const headerWidth = 460;
 const headerHeight = 215;
@@ -192,7 +193,7 @@ type AppDefaultInfo = {
 	type: number; // 0 game, 4 dlc
 }
 
-const imageUrlRegex = /((?:https?:\/\/|data:image\/).+?)(?=https?:\/\/|data:image\/|$)/g;
+const imageUrlRegex = /((?:https?:\/\/|data:image\/|\/clientassets\/achievements).+?)(?=https?:\/\/|data:image\/|\/clientassets\/achievements|$)/g;
 
 const maxDlcs = 4096;
 
@@ -200,7 +201,6 @@ const maxDlcs = 4096;
 
 export interface AchievementsConfig extends ModuleConfig<AchievementsProviderConfigs>{
 	category: boolean;
-	app_details: boolean;
 	overlay_menu: boolean;
 	dlc_ribbon: boolean;
 }
@@ -216,6 +216,7 @@ export interface AchievementsProviderConfigs{
 	vita3k: Vita3KAchievementsProviderConfig;
 	xenia: XeniaAchievementsProviderConfig;
 	gog: GOGAchievementsProviderConfig;
+	eaapp: EAAppAchievementsProviderConfig;
 }
 
 export interface AchievementsProviderCaches{
@@ -225,6 +226,7 @@ export interface AchievementsProviderCaches{
 	vita3k: Vita3KAchievementsProviderCache;
 	xenia: XeniaAchievementsProviderCache;
 	gog: GOGAchievementsProviderCache;
+	eaapp: EAAppAchievementsProviderCache;
 }
 
 export class AchievementsModule extends Module<"achievements", AchievementsProvider<any>>{
@@ -239,12 +241,9 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 		new ShadPS4AchievementsProvider(this),
 		new Vita3KAchievementsProvider(this),
 		new XeniaAchievementsProvider(this),
-		new GOGAchievementsProvider(this)
+		new GOGAchievementsProvider(this),
+		new EAAppAchievementsProvider(this)
 	];
-
-	override get enabled(){
-		return false;
-	}
 
 	override async removeCache(appId: number): Promise<void> {
 		let dlcs = this.data[appId]?.dlcs?.length ?? 0;
@@ -322,76 +321,6 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 			}
 		}
 
-		// DEV: What is this?
-		// Maybe use SteamClient.Apps.GetMyAchievementsForApp?
-		mounts.addPatchMount({
-			patch(): Patch{
-				const Achievements = findModuleExport(mProp => mProp?.m_mapMyAchievements);
-				module.logger.debug("Achievements", Achievements);
-
-				return replacePatch(
-					Achievements.__proto__,
-					"LoadMyAchievements",
-					args => {
-						if(!module.isValid || module.excludedApps.includes(args[0]))
-							return callOriginal;
-
-						if (appStore.GetAppOverviewByAppID(args[0])?.app_type === SteamAppTypeShortcut &&
-							!Achievements.m_mapGlobalAchievements.has(args[0])){
-
-							module.logger.debug("LoadMyAchievements");
-								
-							const data = module.fetchData(args[0]);
-							if(data){
-								let user: AllAchievements['data'] = {
-									achieved: {},
-									hidden: {},
-									unachieved: {}
-								};
-								let global: GlobalAchievements['data'] = {};
-								for(let group of data.groups){
-									for(let achievement of group.achievements){
-										if(achievement.bAchieved)
-											user.achieved[achievement.strID] = achievement;
-										else{
-											// Replace the image with the locked one (we copy properties to avoid changing them),
-											// we'll run them in another promise below
-											achievement = { ...achievement };
-
-											if(achievement.bHidden)
-												user.hidden[achievement.strID] = achievement;
-											else
-												user.unachieved[achievement.strID] = achievement;
-										}
-
-										global[achievement.strID] = achievement.flAchieved;
-									}
-								}
-								// Replace images with locked ones
-								let hiddenOrUnachieved = Object.values(user.hidden)
-									.concat(Object.values(user.unachieved));
-								if(hiddenOrUnachieved.length)
-									void replaceImages(hiddenOrUnachieved);
-
-								Achievements.m_mapMyAchievements.set(args[0], {
-									loading: false,
-									data: user
-								} as AllAchievements);
-								Achievements.m_mapGlobalAchievements.set(args[0], {
-									loading: false,
-									data: global
-								} as GlobalAchievements);
-							}
-							
-							return;
-						}
-
-						return callOriginal;
-					}
-				);
-			}
-		});
-
 		// Adds games to Library filter where achievements are supported
 		mounts.addPatchMount({
 			patch(): Patch
@@ -422,11 +351,155 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 			}
 		});
 
+		// Runs only if Metadata module is disabled, otherwise it is handled there
+		mounts.addPatchMount({
+			patch(): Patch
+			{
+				return afterPatch(
+					   // @ts-ignore
+					   appDetailsStore.__proto__,
+					   "BHasRecentlyLaunched",
+					   (_, ret) => {
+						   if (!module.isValid || module.state.modules.metadata.isValid)
+							   return ret;
+
+						   module.state.modules.metadata.bypassCounter = 4;
+					   }
+				)
+			}
+		});
+		mounts.addPatchMount({
+			patch(): Patch
+			{
+				return beforePatch(
+					   appStore.allApps[0].__proto__,
+					   "GetGameID",
+					   function (_) {
+						   if (!module.isValid || module.state.modules.metadata.isValid)
+							   return;
+
+						   module.state.modules.metadata.bypassCounter = -1
+					   }
+				)
+			}
+		});
+		mounts.addPatchMount({
+			patch(): Patch
+			{
+				return afterPatch(
+					appStore.allApps[0].__proto__,
+					"GetGameID",
+					function (_, ret) {
+						if (!module.isValid || module.state.modules.metadata.isValid)
+							return ret;
+
+						module.state.modules.metadata.bypassCounter = 0
+						return ret;
+					}
+				)
+			}
+		});
+		mounts.addPatchMount({
+			patch(): Patch
+			{
+				return beforePatch(
+					   appStore.allApps[0].__proto__,
+					   "GetPrimaryAppID",
+					   function (_) {
+						   if (!module.isValid || module.state.modules.metadata.isValid)
+							   return;
+
+						   module.state.modules.metadata.bypassCounter = -1
+					   }
+				)
+			}
+		});
+		mounts.addPatchMount({
+			patch(): Patch
+			{
+				return afterPatch(
+					   appStore.allApps[0].__proto__,
+					   "GetPrimaryAppID",
+					   function (_, ret) {
+						   if (!module.isValid || module.state.modules.metadata.isValid)
+							   return ret;
+							
+						   module.state.modules.metadata.bypassCounter = 0
+						   return ret;
+					   }
+				)
+			}
+		});
+		mounts.addPatchMount({
+			patch(): Patch
+			{
+				return afterPatch(
+					   appStore.allApps[0].__proto__,
+					   "GetPerClientData",
+					   function (_, ret) {
+						   if (!module.isValid || module.state.modules.metadata.isValid)
+							   return ret;
+
+						   module.state.modules.metadata.bypassCounter = 4;
+						   return ret;
+					   }
+				)
+			}
+		});
+		mounts.addPatchMount({
+			patch(): Patch
+			{
+				return afterPatch(
+					appStore.allApps[0].__proto__,
+					"BIsModOrShortcut",
+					function (_, ret) {
+						if (!module.isValid || (module.state.modules.metadata.isValid && module.state.modules.metadata.typeOverride))
+							return ret;
+
+						// @ts-ignore
+						const overview: SteamAppOverview = this;
+						if (ret === true){
+							if (module.state.modules.metadata.bypassBypass > 0){
+								module.logger.debug("Bypassing", module.state.modules.metadata.bypassBypass);
+								
+								if (module.state.modules.metadata.bypassBypass > 0)
+									module.state.modules.metadata.bypassBypass--;
+
+								if(!module.excludedApps.includes(overview.appid))
+									return false;
+								else
+									return ret;
+							}
+
+							// @ts-ignore
+							if (Router?.WindowStore?.GamepadUIMainWindowInstance?.m_history?.location?.pathname === '/library/home'){
+								if(!module.excludedApps.includes(overview.appid))
+									return false;
+								else
+									return ret;
+							}
+
+							if (module.state.modules.metadata.bypassCounter > 0)
+								module.state.modules.metadata.bypassCounter--;
+
+							if(!module.excludedApps.includes(overview.appid))
+								return module.state.modules.metadata.bypassCounter === -1 || module.state.modules.metadata.bypassCounter > 0;
+						}
+
+						return ret;
+					}
+				)
+			}
+		});
+
 		// Patching appDetailsStore.GetAchievements retrieves them only on app details,
 		// while patching appDetailsStore.GetAppData retrieves them also on overlay
 		function achievementsAppData(appId: number, appData: AppData){
+			let cachedData = module.getCachedData(appId);
 			if(!appData.details || appData.details.achievements?.nTotal ||
-				(appData.bLoadingAchievments && !module.hasCachedData(appId))){
+				(appData.bLoadingAchievments && cachedData === undefined) ||
+				cachedData === null ||
+				(cachedData && module.isEmpty(cachedData))){
 
 				return;
 			}
@@ -434,7 +507,7 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 			// Start loading achievements and wait for them to finish
 			appData.bLoadingAchievments = true;
 			const data = module.fetchData(appId);
-			if(!module.hasCachedData(appId))
+			if(cachedData === undefined)
 				return;
 
 			let achievements = data?.groups.flatMap(g => g.achievements);
@@ -511,34 +584,15 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 			}
 		});
 
-		// Achievements section on app details page
-		mounts.addPatchMount({
-			patch(): Patch{
-				const AppDetailsSections = findModuleExport((mProp) => (
-					typeof mProp === 'function' && // class
-					typeof mProp.prototype?.GetSections === 'function'
-				));
-				module.logger.debug("AppDetailsSections", AppDetailsSections);
-
-				return afterPatch(AppDetailsSections.prototype, 'GetSections', function(this: any, _: Record<string, unknown>[], ret: Set<string>){
-					const overview: SteamAppOverview = this?.props?.overview;
-					if (module.isValid && overview?.app_type === SteamAppTypeShortcut && !module.excludedApps.includes(overview.appid)){
-						if (module.appDetails)
-							ret.add("achievements");
-						else
-							ret.delete("achievements");
-					}
-
-					return ret;
-				});
-			}
-		});
-
 		// Refresh achievements progress on overlay opened and app close,
-		// clear cache and refetch
+		// clear cache and refetch (but only if we have data to avoid refetching empty apps)
 		let appCloseLifetimeHook: Hook;
 		let overlayOpenLifetimeHook: Hook;
 		async function refetchAndUpdateAppData(appId: number){
+			let cachedData = module.getCachedData(appId);
+			if(cachedData === null || (cachedData && module.isEmpty(cachedData)))
+				return;
+
 			let data = await module.refetchDataAsync(appId);
 			if(!data)
 				return;
@@ -594,7 +648,7 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 			let j = 0;
 			let result: GetGameAchievementsType = {
 				achievements: [],
-				schema_version: 0,
+				schema_version: 15,
 				groups: [],
 				schema_hash: 0
 			};
@@ -797,7 +851,7 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 		mounts.addMount({
 			mount(){
 				cacheFixSubscription = module.state.queryCache!.getQueryCache().subscribe(event => {
-					//if(event.query.queryKey.length >= 3 && event.query.queryKey[0] === "achievements" && event.query.queryKey[2] === "schema")
+					//if(event.query.queryKey.length >= 3 && event.query.queryKey[0] === "achievements" && (event.query.queryKey[2] === "schema" || event.query.queryKey[2] === "schema_v2"))
 					//	console.log("cache", event.type, event);
 
 					if(event.type !== 'added' && event.type !== 'updated' && event.type !== 'observerResultsUpdated')
@@ -934,6 +988,18 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 				});
 			}
 		});
+
+		// Patch achievement icon url
+		mounts.addPatchMount({
+			patch(): Patch{
+				return replacePatch(urlStore.__proto__, "BuildCachedAchievementIconURL", function(args: any[]){
+					if(appStore.GetAppOverviewByAppID(args[0])?.app_type != SteamAppTypeShortcut)
+						return callOriginal;
+					else
+						return args[1];
+				});
+			}
+		});
 	}
 
 	
@@ -943,12 +1009,12 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 	}
 
 	private patchAchievementIcon(url: string): string{
-		return url.match(imageUrlRegex)![1];
+		return url.match(imageUrlRegex)!.find(m => m.startsWith("data:image"))!;
 	}
 
 	private isUnpatchedAchievementsQuery(query: CacheEvent['query']){
 		return query.queryKey.length >= 3 &&
-			query.queryKey[0] === "achievements" && query.queryKey[2] === "schema" &&
+			query.queryKey[0] === "achievements" && (query.queryKey[2] === "schema" || query.queryKey[2] === "schema_v2") &&
 			query.state.data && appStore.GetAppOverviewByAppID((query.state.data as AchievementsSchemaType).appid).app_type == SteamAppTypeShortcut &&
 			(query.state.data as AchievementsSchemaType).groups
 				.some(g => g.achievements.some(a => this.isUnpatchedAchievementIcon(a.icon_achieved) || this.isUnpatchedAchievementIcon(a.icon_unachieved)));
@@ -1026,17 +1092,6 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 		void this.saveConfig();
 	}
 
-	get appDetails(): boolean
-	{
-		return this.config.app_details;
-	}
-
-	set appDetails(app_details: boolean)
-	{
-		this.config.app_details = app_details;
-		void this.saveConfig();
-	}
-
 	get overlayMenu(): boolean
 	{
 		return this.config.overlay_menu;
@@ -1068,8 +1123,7 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 	override settingsComponent = () => {
 		const { loadingData } = useMetaDeckState();
 		const [category, setCategory] = useState(this.category);
-		const [appDetails, setAppdetails] = useState(this.appDetails);
-		const [overlayMenu, setOverlayMenu] = useState(this.appDetails);
+		const [overlayMenu, setOverlayMenu] = useState(this.overlayMenu);
 		const [dlcRibbon, setDlcRibbon] = useState(this.dlcRibbon);
 
 		return (
@@ -1084,17 +1138,6 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 							onChange={(checked) => {
 								setCategory(checked);
 								this.category = checked;
-							}}/>
-					</Field>
-					<Field
-						label={t("achievementsSettingsAppDetails")}
-						description={t("achievementsSettingsAppDetailsDesc")}>
-						<Toggle
-							value={appDetails}
-							disabled={loadingData.loading}
-							onChange={(checked) => {
-								setAppdetails(checked);
-								this.appDetails = checked;
 							}}/>
 					</Field>
 					<Field
@@ -1132,6 +1175,10 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 			queryKey: ["achievements", appId, "schema"],
 			exact: true
 		});
+		this.state.queryCache?.invalidateQueries({
+			queryKey: ["achievements", appId, "schema_v2"],
+			exact: true
+		});
 	}
 	public clearAchievementsSchema(){
 		if(!this.state.queryCache)
@@ -1155,6 +1202,8 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 
 	override fetchData(appId: number): AchievementsData | undefined {
 		let data = super.fetchData(appId);
+		if(!data || this.isEmpty(data))
+			return data;
 
 		// DLC ribbon is applied in fetchDataNotCached already
 
@@ -1171,6 +1220,8 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 			return result;
 
 		let [_, data] = result;
+		if(!data || this.isEmpty(data))
+			return result;
 
 		// Apply DLC ribbon, we clone data to avoid messing up cached data
 		if(this.dlcRibbon && data?.dlcs?.some(d => d.image)){

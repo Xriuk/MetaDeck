@@ -148,7 +148,7 @@ export class FlathubMetadataProvider extends MetadataProvider<"flathub">{
 		if(!resolved)
 			return undefined;
 
-		const response = await fetchNoCorsLegacyTimeout("https://flathub.org/api/v2/appstream/" + resolved + "?locale=" + this.language);
+		const response = await fetchNoCorsLegacyTimeout(`https://flathub.org/api/v2/appstream/${resolved}?locale=${this.language}`);
 		if (!response.ok)
 			return undefined;
 

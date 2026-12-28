@@ -25,22 +25,11 @@ export class LizardByteGameDBMetadataProvider extends FuzzySearchMetadataProvide
 
 	logger = new Logger(this.identifier);
 
-	override get enabled(){
-		return false;
-	}
-
 	// DEV: maybe cache buckets?
 	private _missingBucketsCache = new Set<string>();
 	
-	private _steamProvider?: SteamMetadataProvider;
 	get steamProvider(): SteamMetadataProvider{
-		if(!this._steamProvider){
-			this._steamProvider = this.module.providers.find(p => p instanceof SteamMetadataProvider);
-			if(!this._steamProvider)
-				this._steamProvider = new SteamMetadataProvider(this.module);
-		}
-
-		return this._steamProvider;
+		return this.module.providers.find(p => p instanceof SteamMetadataProvider)!;
 	}
 
 	override async mount(){

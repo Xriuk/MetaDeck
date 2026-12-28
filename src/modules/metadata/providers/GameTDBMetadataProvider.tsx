@@ -7,8 +7,8 @@ import type { ProviderConfig, ProviderCache } from "../../Provider";
 import { MetadataProvider } from "../MetadataProvider";
 import { separator } from "../../../resolvers/MultiId/MultiIdResolver";
 import { getLaunchCommand, getShortcutCategories, isCemuGame, isDolphinGame, isGameCubeId6, isRPCS3Game, isRyujinxGame } from "../../../shortcuts";
-import { getAppDetails, toasterToast, waybackMachineGetLatestUrl } from "../../../util";
-import { callable, fetchNoCors } from "@decky/api";
+import { fetchNoCorsLegacyTimeout, getAppDetails, toasterToast, waybackMachineGetLatestUrl } from "../../../util";
+import { callable } from "@decky/api";
 import { MetadataData, StoreCategory } from "../../../Interfaces";
 import { FaG } from "react-icons/fa6";
 import { removeAfterAndIncluding, removeBeforeAndIncluding } from "../../GamesDBResult";
@@ -21,14 +21,14 @@ const ps3Url = "https://www.gametdb.com/ps3tdb.zip";
 // GameTDB is extremely unreliable so we try the website and fallback to wayback machine
 export async function fetchGameTDBNoCors(url: string){
 	try{
-		let response = await fetchNoCors(url);
+		let response = await fetchNoCorsLegacyTimeout(url, 'GET', undefined, 30);
 		if(!response.ok && response.status >= 500)
 			throw new Error("gateway");
 		return response;
 	}
 	catch(e: any){
 		if((e.toString() as string).toLowerCase().includes("gateway"))
-			return await fetchNoCors(await waybackMachineGetLatestUrl(url));
+			return await fetchNoCorsLegacyTimeout(await waybackMachineGetLatestUrl(url), 'GET', undefined, 30);
 
 		throw e;
 	}
@@ -69,10 +69,6 @@ export class GameTDBMetadataProvider extends MetadataProvider<"gametdb">{
 	logger: Logger = new Logger(this.identifier);
 
 	private languages: string[] = [];
-
-	override get enabled(){
-		return false;
-	}
 
 	gametdb_get_db = callable<[string]>("gametdb_get_db");
 	gametdb_get_entry = callable<[string, string], string | null>("gametdb_get_entry");

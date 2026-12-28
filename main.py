@@ -5,6 +5,7 @@ import pycdlib # type: ignore
 import subprocess
 import xmltodict # type: ignore
 import urllib.request
+import socket
 import zipfile
 import sqlite3
 import ssl
@@ -20,6 +21,10 @@ from datetime import datetime, timezone, timedelta
 from typing import Dict, Tuple
 from helpers import get_ssl_context # type: ignore
 from Crypto.Cipher import AES
+
+import time
+import uuid
+import aiohttp # type: ignore
 
 logging.basicConfig(
 	filename="/tmp/metadeck.log",
@@ -220,6 +225,24 @@ class Plugin:
 	async def heroic_gog_data(self, id: int) -> dict | None:
 		if Plugin.gog_her is not None and id in Plugin.gog_her:
 			return Plugin.gog_her[id]
+
+
+	async def get_base64_png(self, url: str) -> str:
+		ssl_backup = ssl._create_default_https_context
+
+		ssl._create_default_https_context = get_ssl_context
+
+		try:
+			temp_filename = urllib.request.urlretrieve(url)[0]
+
+			with open(temp_filename, "rb") as banner_file:
+				banner_bytes = banner_file.read()
+				encoded_string = base64.b64encode(banner_bytes).decode('utf-8')
+				return "data:image/png;base64," + encoded_string
+		except:
+			return ""
+		finally:
+			ssl._create_default_https_context = ssl_backup
 
 
 	# REF: https://github.com/justin-delano/PlayniteAchievements/blob/24b1bcab770277a645ef93f52795823739e0ae0e/source/Providers/RPCS3/Rpcs3TrpArchiveReader.cs#L46
@@ -1625,7 +1648,8 @@ class Plugin:
 			return ''
 
 	async def xenia_clear_achievement_icons(self, title_id: str) -> None:
-		del Plugin.xenia[title_id]
+		if title_id in Plugin.xenia:
+			del Plugin.xenia[title_id]
 
 	def xenia_get_header_names(self, base_path: str, ids: list[str]) -> list[str]:
 		result = []
@@ -1659,13 +1683,7 @@ class Plugin:
 		return Plugin.xenia_get_header_names(self, base_path, title_updates)
 
 	async def xenia_get_banner_icon(self, product_id: str) -> str:
-		url = f'http://download.xbox.com/content/images/{product_id}/banner.png'
-		temp_filename = urllib.request.urlretrieve(url)[0]
-
-		with open(temp_filename, "rb") as banner_file:
-			banner_bytes = banner_file.read()
-			encoded_string = base64.b64encode(banner_bytes).decode('utf-8')
-			return "data:image/png;base64," + encoded_string
+		return await Plugin.get_base64_png(self, f'http://download.xbox.com/content/images/{product_id}/banner.png')
 
 
 	gametdb = {} # filename: { id: { game } }
@@ -1677,56 +1695,63 @@ class Plugin:
 
 		result = {}
 
+		timeout_backup = socket.getdefaulttimeout()
 		filename = url.split('/')[-1] # aaatdb.zip
 		ssl_backup = ssl._create_default_https_context
-		ssl._create_default_https_context = get_ssl_context
-		temp_filename = urllib.request.urlretrieve(url)[0]
-		ssl._create_default_https_context = ssl_backup
 
-		with zipfile.ZipFile(temp_filename, 'r') as zip_ref:
-			xml_bytes = zip_ref.read(filename.replace('.zip', '.xml'))
-			datafile = xmltodict.parse(xml_bytes, encoding='utf-8', force_list=['locale', 'control'])['datafile'] # type: ignore
-			for game in datafile['game']:
-				if not 'id' in game:
-					continue
+		try:
+			socket.setdefaulttimeout(30)
+			ssl._create_default_https_context = get_ssl_context
 
-				# Ignore "empty" entries
-				if not 'developer' in game and not 'publisher' in game and not ('date' in game and '@year' in game['date'] and not (game['date']['@year'] is None) and game['date']['@year'] != "" and '@month' in game['date'] and not (game['date']['@month'] is None) and game['date']['@month'] != "" and '@day' in game['date'] and not (game['date']['@day'] is None) and game['date']['@day'] != "") and not 'locale' in game:
-					continue
+			temp_filename = urllib.request.urlretrieve(url)[0]
 
-				locales = {}
-				if 'locale' in game:
-					for locale in game['locale']:
-						if not '@lang' in locale:
-							continue
+			with zipfile.ZipFile(temp_filename, 'r') as zip_ref:
+				xml_bytes = zip_ref.read(filename.replace('.zip', '.xml'))
+				datafile = xmltodict.parse(xml_bytes, encoding='utf-8', force_list=['locale', 'control'])['datafile'] # type: ignore
+				for game in datafile['game']:
+					if not 'id' in game:
+						continue
 
-						locales[locale['@lang']] = {
-							'title': locale['title'].strip() if 'title' in locale and not (locale['title'] is None) and locale['title'] != "" else None,
-							'synopsis': locale['synopsis'].strip() if 'synopsis' in locale and not (locale['synopsis'] is None) and locale['synopsis'] != "" else None
-						}
-					
-				controls = []
-				if 'input' in game and 'control' in game['input']:
-					for control in game['input']['control']:
-						if '@type' in control:
-							controls.append({
-								'type': control['@type'].strip(),
-								'required': control['@required'].strip() == 'true' if '@required' in control else None
-							})
+					# Ignore "empty" entries
+					if not 'developer' in game and not 'publisher' in game and not ('date' in game and '@year' in game['date'] and not (game['date']['@year'] is None) and game['date']['@year'] != "" and '@month' in game['date'] and not (game['date']['@month'] is None) and game['date']['@month'] != "" and '@day' in game['date'] and not (game['date']['@day'] is None) and game['date']['@day'] != "") and not 'locale' in game:
+						continue
 
-				result[game['id'].strip()] = {
-					'id': game['id'].strip(),
-					'name': game['@name'].strip(),
-					'developer': game['developer'] if 'developer' in game else None,
-					'publisher': game['publisher'] if 'publisher' in game else None,
-					'date': game['date']['@year'].strip() + "-" + game['date']['@month'].strip().rjust(2, '0') + "-" + game['date']['@day'].strip().rjust(2, '0') if 'date' in game and '@year' in game['date'] and not (game['date']['@year'] is None) and game['date']['@year'] != "" and '@month' in game['date'] and not (game['date']['@month'] is None) and game['date']['@month'] != "" and '@day' in game['date'] and not (game['date']['@day'] is None) and game['date']['@day'] != "" else None,
-					'locales': locales if len(locales) > 0 else None,
-					'wi-fi-players': int(game['wi-fi']['@players']) if 'wi-fi' in game and '@players' in game['wi-fi'] and game['wi-fi']['@players'] != '' else None,
-					'local-players': int(game['input']['@players']) if 'input' in game and '@players' in game['input'] and game['input']['@players'] != '' else None,
-					'controls': controls if len(controls) > 0 else None
-				}
+					locales = {}
+					if 'locale' in game:
+						for locale in game['locale']:
+							if not '@lang' in locale:
+								continue
 
-		Plugin.gametdb[filename] = result
+							locales[locale['@lang']] = {
+								'title': locale['title'].strip() if 'title' in locale and not (locale['title'] is None) and locale['title'] != "" else None,
+								'synopsis': locale['synopsis'].strip() if 'synopsis' in locale and not (locale['synopsis'] is None) and locale['synopsis'] != "" else None
+							}
+						
+					controls = []
+					if 'input' in game and 'control' in game['input']:
+						for control in game['input']['control']:
+							if '@type' in control:
+								controls.append({
+									'type': control['@type'].strip(),
+									'required': control['@required'].strip() == 'true' if '@required' in control else None
+								})
+
+					result[game['id'].strip()] = {
+						'id': game['id'].strip(),
+						'name': game['@name'].strip(),
+						'developer': game['developer'] if 'developer' in game else None,
+						'publisher': game['publisher'] if 'publisher' in game else None,
+						'date': game['date']['@year'].strip() + "-" + game['date']['@month'].strip().rjust(2, '0') + "-" + game['date']['@day'].strip().rjust(2, '0') if 'date' in game and '@year' in game['date'] and not (game['date']['@year'] is None) and game['date']['@year'] != "" and '@month' in game['date'] and not (game['date']['@month'] is None) and game['date']['@month'] != "" and '@day' in game['date'] and not (game['date']['@day'] is None) and game['date']['@day'] != "" else None,
+						'locales': locales if len(locales) > 0 else None,
+						'wi-fi-players': int(game['wi-fi']['@players']) if 'wi-fi' in game and '@players' in game['wi-fi'] and game['wi-fi']['@players'] != '' else None,
+						'local-players': int(game['input']['@players']) if 'input' in game and '@players' in game['input'] and game['input']['@players'] != '' else None,
+						'controls': controls if len(controls) > 0 else None
+					}
+
+			Plugin.gametdb[filename] = result
+		finally:
+			ssl._create_default_https_context = ssl_backup
+			socket.setdefaulttimeout(timeout_backup)
 
 	async def gametdb_get_entry(self, url: str, id: str) -> str | None:
 		filename = url.split('/')[-1] # aaatdb.zip
@@ -1744,12 +1769,14 @@ class Plugin:
 
 		result = {}
 
+		url = "https://raw.githubusercontent.com/blawar/titledb/refs/heads/master/" + language + ".json"
+			
+		ssl_backup = ssl._create_default_https_context
+
 		try:
-			url = "https://raw.githubusercontent.com/blawar/titledb/refs/heads/master/" + language + ".json"
-			ssl_backup = ssl._create_default_https_context
 			ssl._create_default_https_context = get_ssl_context
+
 			temp_filename = urllib.request.urlretrieve(url)[0]
-			ssl._create_default_https_context = ssl_backup
 
 			with open(temp_filename, "r", encoding="utf-8") as f:
 				data = json.load(f)
@@ -1770,6 +1797,8 @@ class Plugin:
 					}
 		except Exception as e:
 			raise Exception(repr(e))
+		finally:
+			ssl._create_default_https_context = ssl_backup
 
 		Plugin.titledb[language] = result
 

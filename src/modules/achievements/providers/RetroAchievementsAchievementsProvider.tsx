@@ -138,8 +138,7 @@ export class RetroAchievementsAchievementsProvider extends AchievementsProvider<
 			void this.clearModuleProviderCache();
 	}
 
-	get gameInfo(): RetroAchievementsAchievementsProviderCache['game_info']
-	{
+	get gameInfo(){
 		return this.cache.game_info;
 	}
 

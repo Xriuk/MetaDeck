@@ -47,18 +47,12 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 	logger = new Logger(this.identifier);
 
 	private _userId?: string;
+	private _userName?: string;
 	private _bearer?: string;
 	private _bearerExpiration?: Date;
-
-	private _gogProvider?: GOGMetadataProvider;
+	
 	get gogProvider(): GOGMetadataProvider{
-		if(!this._gogProvider){
-			this._gogProvider = this.state.modules.metadata.providers.find(p => p instanceof GOGMetadataProvider);
-			if(!this._gogProvider)
-				this._gogProvider = new GOGMetadataProvider(this.state.modules.metadata);
-		}
-
-		return this._gogProvider;
+		return this.state.modules.metadata.providers.find(p => p instanceof GOGMetadataProvider)!;
 	}
 	private _langInit = false;
 
@@ -135,7 +129,15 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 
 			const body: GOGAuthResponse = await response.json();
 
+			// Retrieve user
+			let identity = await fetchNoCors(`https://embed.gog.com/userData.json`, {
+				headers: { 'Authorization': `Bearer ${body.access_token}` }
+			});
+			if(!identity.ok)
+				throw new Error();
+
 			this._userId = body.user_id;
+			this._userName = ((await identity.json()) as { username?: string; })?.username;
 			this._bearer = body.access_token;
 			this._bearerExpiration = new Date();
 			this._bearerExpiration.setSeconds(this._bearerExpiration.getSeconds() + body.expires_in - 10);
@@ -167,6 +169,17 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 				throw new Error();
 
 			const body: GOGAuthResponse = await response.json();
+
+			if(body.user_id !== this._userId){
+				// Retrieve user
+				let identity = await fetchNoCors(`https://embed.gog.com/userData.json`, {
+					headers: { 'Authorization': `Bearer ${body.access_token}` }
+				});
+				if(!identity.ok)
+					throw new Error();
+
+				this._userName = ((await identity.json()) as { username?: string; })?.username;
+			}
 			
 			this._userId = body.user_id;
 			this._bearer = body.access_token;
@@ -251,9 +264,7 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 			return undefined;
 
 		const response = await fetchNoCors(`https://gameplay.gog.com/clients/${id}/users/${this._userId}/achievements`, {
-			headers: {
-				'Authorization': `Bearer ${this._bearer}`
-			}
+			headers: { 'Authorization': `Bearer ${this._bearer}` }
 		});
 		if(!response.ok)
 			return undefined;
@@ -357,7 +368,7 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 	override settingsComponent = () => {
 		const { loadingData } = useMetaDeckState();
 		const [authCode, setAuthCode] = useState(this.authCode);
-		const [userId, setUserId] = useState(this._userId);
+		const [userName, setUserName] = useState(this._userName);
 		const [languageSet, setLanguageSet] = useState(this.languageSet);
 		const [rarityLevels, setRarityLevels] = useState(this.rarityLevels);
 
@@ -370,13 +381,17 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 		}).toString();
 
 		const refresh = async () => {
+			if(this._bearer && this._bearerExpiration && new Date() < this._bearerExpiration)
+				return;
+
 			await this.retrieveRefreshToken(this.authCode, true);
 			await this.refreshRefreshToken(true);
+			
 			// Check needed to avoid loops
 			if(this.authCode !== authCode)
 				setAuthCode(this.authCode);
-			if(this._userId !== userId)
-				setUserId(this._userId);
+			if(this._userName !== userName)
+				setUserName(this._userName);
 		};
 		void refresh();
 
@@ -405,14 +420,16 @@ export class GOGAchievementsProvider extends AchievementsProvider<'gog'>{
 									onChange={(event) => {
 										setAuthCode(event.target.value);
 										this.authCode = event.target.value;
+										this._bearer = undefined;
+										this._bearerExpiration = undefined;
 										
 										if(this.authCode.length > 100)
 											void refresh();
 									}}/>
 								{
-									(!!userId) && <Field
+									(!!userName) && <Field
 										label={t("detectedUser")}
-										description={userId}/>
+										description={userName}/>
 								}
 							</>
 						} />

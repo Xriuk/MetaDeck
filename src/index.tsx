@@ -4,7 +4,7 @@ import { name } from "@decky/manifest"
 import {FaDatabase} from "react-icons/fa";
 import Logger from "./logger";
 import {MetaDeckComponent} from "./MetaDeckComponent";
-import {AppDetailsStore, AppStore, type CollectionStore} from "./SteamTypes";
+import {AppDetailsStore, AppStore, type CollectionStore, type UrlStore} from "./SteamTypes";
 import {Mounts} from "./System";
 import {MetaDeckState, MetaDeckStateContext, MetaDeckStateContextProvider} from "./MetaDeckState";
 import {EventBus} from "./events";
@@ -26,6 +26,8 @@ declare global
 	let appDetailsStore: AppDetailsStore;
 
 	let collectionStore: CollectionStore;
+
+	let urlStore: UrlStore;
 
 	/*
 	Versions scraped

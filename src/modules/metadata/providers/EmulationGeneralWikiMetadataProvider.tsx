@@ -113,7 +113,7 @@ export class EmulationGeneralWikiMetadataProvider extends MetadataProvider<"emul
 		let retry = 0;
 		let sleep_ms = 2000;
 		let response: Response | undefined;
-		while (retry < 5){
+		while (retry < 5 && !this._down){
 			if (retry > 0){
 				await sleep(sleep_ms);
 				sleep_ms *= 2;
@@ -125,7 +125,7 @@ export class EmulationGeneralWikiMetadataProvider extends MetadataProvider<"emul
 			else if (response.ok)
 				break;
 		}
-		if(!response?.ok){
+		if(!response?.ok || this._down){
 			if(response?.status === 500 && !this._down){
 				this._500ErrorsCount++;
 				if(this._500ErrorsCount > 4){ // After 4 errored entries we are down

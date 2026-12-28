@@ -50,15 +50,8 @@ export class Vita3KAchievementsProvider extends PlayStationAchievementsProvider<
 	
 	private _username?: string;
 
-	private _rpcs3Provider?: RPCS3AchievementsProvider;
 	get rpcs3Provider(): RPCS3AchievementsProvider{
-		if(!this._rpcs3Provider){
-			this._rpcs3Provider = this.module.providers.find(p => p instanceof RPCS3AchievementsProvider);
-			if(!this._rpcs3Provider)
-				this._rpcs3Provider = new RPCS3AchievementsProvider(this.module);
-		}
-
-		return this._rpcs3Provider;
+		return this.module.providers.find(p => p instanceof RPCS3AchievementsProvider)!;
 	}
 
 	get titleIdResolver(): MultiIdSerialStationResolver<"vita3k">{

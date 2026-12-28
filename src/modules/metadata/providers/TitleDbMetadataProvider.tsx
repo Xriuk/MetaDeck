@@ -9,6 +9,7 @@ import { useState } from "react";
 import { DialogControlsSection, DialogControlsSectionHeader, Dropdown, Field } from "@decky/ui";
 import { StoreCategory, type MetadataData } from "../../../Interfaces";
 import { getAppDetails, toasterToast } from "../../../util";
+import { getLaunchCommand, getShortcutCategories } from "../../../shortcuts";
 
 type TitleDbEntry = {
 	id: string;
@@ -38,10 +39,6 @@ export class TitleDbMetadataProvider extends MetadataProvider<'titledb'>{
 	logger = new Logger(this.identifier);
 
 	private languages: string[] = [];
-
-	override get enabled(){
-		return false;
-	}
 	
 	override get isValid(): boolean {
 		return super.isValid && this.languages.length > 0;
@@ -154,7 +151,8 @@ export class TitleDbMetadataProvider extends MetadataProvider<'titledb'>{
 		let game: TitleDbEntry = JSON.parse(entry);
 		let strDate = game.releaseDate?.toString();
 
-		const cats: StoreCategory[] = [ StoreCategory.SinglePlayer ];
+		const cats = getShortcutCategories(getLaunchCommand(details));
+		cats.push(StoreCategory.SinglePlayer);
 		if(game.numberOfPlayers && game.numberOfPlayers > 1)
 			cats.push(StoreCategory.MultiPlayer);
 

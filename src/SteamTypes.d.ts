@@ -375,3 +375,8 @@ type AppStore = {
 type UIStore = {
 	collectionsAppFilter: any
 }
+
+type UrlStore = {
+	__proto__: UrlStore;
+	BuildCachedAchievementIconURL: (appId: number, achievementIcon: string) => string
+}

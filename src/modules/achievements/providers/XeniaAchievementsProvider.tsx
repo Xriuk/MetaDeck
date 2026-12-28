@@ -145,15 +145,8 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 
 	private xenia_get_all_achievements_game = callable<[string, string, number], string>("xenia_get_all_achievements_game");
 
-	private _rawgProvider?: RAWGMetadataProvider;
 	get rawgProvider(): RAWGMetadataProvider{
-		if(!this._rawgProvider){
-			this._rawgProvider = this.state.modules.metadata.providers.find(p => p instanceof RAWGMetadataProvider);
-			if(!this._rawgProvider)
-				this._rawgProvider = new RAWGMetadataProvider(this.state.modules.metadata);
-		}
-
-		return this._rawgProvider;
+		return this.state.modules.metadata.providers.find(p => p instanceof RAWGMetadataProvider)!;
 	}
 
 	override get isValid(): boolean {
@@ -707,7 +700,7 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 				const rawgAchievements = await this.rawgProvider.getAchievementsForGame(appId);
 
 				// If we have achievements we'll need to match them with local ones, but we need english titles
-				if(rawgAchievements?.some(a => a.image?.includes("rawg.io"))){
+				if(rawgAchievements?.length){
 					achievementsNames = await this.getAchievementsEnglishNames(achievements, achievements_en, rom, titleId);
 
 					let setRarity = !achievements.rarity;
@@ -717,10 +710,6 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 						if(setRarity)
 							achievements.rarity = {};
 						for(let achievement of rawgAchievements){
-							// Skip images not hosted on RAWG
-							if(!achievement.image?.includes("rawg.io"))
-								continue;
-
 							let achievementId = achievementsNames[achievement.name];
 							if(!achievementId)
 								continue;
@@ -728,7 +717,9 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 							if(setRarity)
 								achievements.rarity![achievementId] = achievement.percent ? parseFloat(achievement.percent) : null;
 
-							achievements.achievements.find(a => a.id === achievementId)!.icon = achievement.image;
+							// Skip images not hosted on RAWG
+							if(achievement.image?.includes("rawg.io"))
+								achievements.achievements.find(a => a.id === achievementId)!.icon = achievement.image;
 						}
 						this.logger.debug("Achievements not matched:", achievements.achievements.filter(a => !a.icon));
 					}

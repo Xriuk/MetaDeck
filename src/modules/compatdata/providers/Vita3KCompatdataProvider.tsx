@@ -51,15 +51,8 @@ export class Vita3KCompatdataProvider extends CompatdataProvider<"vita3k">{
 
 	private compatData: Record<string, Vita3KCompatData> = {}; // Title id: compat
 
-	private _serialStationProvider?: SerialStationMetadataProvider;
 	get serialStationProvider(): SerialStationMetadataProvider{
-		if(!this._serialStationProvider){
-			this._serialStationProvider = this.state.modules.metadata.providers.find(p => p instanceof SerialStationMetadataProvider);
-			if(!this._serialStationProvider)
-				this._serialStationProvider = new SerialStationMetadataProvider(this.state.modules.metadata);
-		}
-
-		return this._serialStationProvider;
+		return this.state.modules.metadata.providers.find(p => p instanceof SerialStationMetadataProvider)!;
 	}
 
 	override async mount(): Promise<void>{

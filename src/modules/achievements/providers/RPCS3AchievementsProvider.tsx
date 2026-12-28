@@ -155,6 +155,7 @@ export class RPCS3AchievementsProvider extends PlayStationAchievementsProvider<'
 
 		if(this.PSNNPSSO){
 			try{
+				// DEV: convert to fetchNoCorsLegacyTimeout?
 				const accessCodeResponse = await DeckyPluginLoader.legacyFetchNoCors(
 					'https://ca.account.sony.com/api/authz/v3/oauth/authorize?' + new URLSearchParams({
 						access_type: "offline",
@@ -373,11 +374,16 @@ export class RPCS3AchievementsProvider extends PlayStationAchievementsProvider<'
 		const authUrl = "https://www.playstation.com";
 		const tokenUrl = "https://ca.account.sony.com/api/v1/ssocookie";
 
-		const markdown = t("rpcs3UserPathDesc")
+		const userPathMarkdown = t("rpcs3UserPathDesc")
 				.replace("{rpcs3Path}", '/home/deck/Emulation/storage/rpcs3/dev_hdd0/home/<00000001>')
 				.replace("{rpcs3File}", 'localusername') + "  \n" + 
 			t("rpcs3UserPathInstructions") + "  \n" + 
 			`![RPCS3 User Accounts](${rpcs3Profile})`;
+
+		const psnMarkdown = t("rpcs3PsnApiKeyInstructions")
+			.replace("{playstationUrl}", `[www.playstation.com](${authUrl})`)
+			.replace("{cookieUrl}", `[ca.account.sony.com/api/v1/ssocookie](${tokenUrl})`)
+			.replace("{response}", "`{ \"npsso\": \"<" + t("rpcs3PsnApiKeyInstructionsResponse") + ">\", ... }`");
 
 		const check = async () => {
 			await this.checkUserPath(true);
@@ -436,7 +442,7 @@ export class RPCS3AchievementsProvider extends PlayStationAchievementsProvider<'
 											label={t("detectedUser")}
 											description={username}/>
 									}
-									<Markdown>{markdown}</Markdown>
+									<Markdown>{userPathMarkdown}</Markdown>
 								</>
 							}>
 							<DialogButton
@@ -529,12 +535,7 @@ export class RPCS3AchievementsProvider extends PlayStationAchievementsProvider<'
 									this.PSNNPSSO = event.target.value;
 								}}/>
 						} />
-					<Field description={
-						<Markdown>{t("rpcs3PsnApiKeyInstructions")
-							.replace("{playstationUrl}", `[www.playstation.com](${authUrl})`)
-							.replace("{cookieUrl}", `[ca.account.sony.com/api/v1/ssocookie](${tokenUrl})`)
-							.replace("{response}", "`{ \"npsso\": \"<" + t("rpcs3PsnApiKeyInstructionsResponse") + ">\", ... }`")}</Markdown>
-					}>
+					<Field description={<Markdown>{psnMarkdown}</Markdown>}>
 						<DialogButton
 							onClick={() => void copyToClipboard(authUrl)}>
 							{t("copyAuthUrl")}

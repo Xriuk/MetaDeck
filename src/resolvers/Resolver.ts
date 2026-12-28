@@ -24,6 +24,8 @@ import type { MultiIdShadPS4NPWRResolverCache, MultiIdShadPS4NPWRResolverConfig 
 import type { MultiIdVita3KResolverCache, MultiIdVita3KResolverConfig } from "../resolvers/MultiId/SerialStation/MultiIdVita3KResolver";
 import type { MultiIdVita3KNPWRResolverCache, MultiIdVita3KNPWRResolverConfig } from "../resolvers/MultiId/MultiIdVita3KNPWRResolver";
 import type { FlatpakResolverCache, FlatpakResolverConfig } from "../resolvers/FlatpakResolver";
+import type { EAOfferIdNSLResolverCache, EAOfferIdNSLResolverConfig } from "./EAOfferIdNSLResolver";
+import type { EAGameSlugNSLResolverCache, EAGameSlugNSLResolverConfig } from "./EAGameSlugNSLResolver";
 
 export interface ResolverConfig{
 	
@@ -55,6 +57,9 @@ export interface ResolverConfigs{
 	gog_nsl: GOGMetadataProviderNSLResolverConfig;
 	gog_junk: GOGMetadataProviderJunkStoreResolverConfig;
 	gog_heroic: GOGMetadataProviderHeroicResolverConfig;
+	
+	ea_offerid_nsl: EAOfferIdNSLResolverConfig;
+	ea_gameslug_nsl: EAGameSlugNSLResolverConfig;
 
 	flatpak: FlatpakResolverConfig;
 }
@@ -82,6 +87,9 @@ export interface ResolverCaches{
 	gog_junk: GOGMetadataProviderJunkStoreResolverCache;
 	gog_heroic: GOGMetadataProviderHeroicResolverCache;
 
+	ea_offerid_nsl: EAOfferIdNSLResolverCache;
+	ea_gameslug_nsl: EAGameSlugNSLResolverCache;
+
 	flatpak: FlatpakResolverCache;
 }
 
@@ -89,11 +97,9 @@ export type ResolverIdentifier = keyof ResolverConfigs & keyof ResolverCaches;
 
 export abstract class Resolver<Identifier extends ResolverIdentifier> implements AsyncMountable{
 	private readonly _state: MetaDeckState;
-	get state(): MetaDeckState
-	{
+	get state(): MetaDeckState{
 		return this._state;
 	}
-
 
 	abstract identifier: Identifier;
 

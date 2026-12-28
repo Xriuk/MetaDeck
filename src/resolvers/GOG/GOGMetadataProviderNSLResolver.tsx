@@ -23,13 +23,20 @@ export class GOGMetadataProviderNSLResolver extends GOGMetadataProviderResolver<
 		if (!details)
 			return false;
 
-		return isNSLGame(getLaunchCommand(details));
+		const launchCommand = getLaunchCommand(details);
+
+		return isNSLGame(launchCommand) && (
+			isGOGGame(launchCommand) ||
+			isEpicGame(launchCommand) ||
+			isUbisoftGame(launchCommand)
+		);
 	}
 
 	async resolve(appId: number): Promise<ID | undefined>{
 		const details = await getAppDetails(appId);
 		if (!details)
 			return undefined;
+
 		const launchCommand = getLaunchCommand(details);
 
 		if(isGOGGame(launchCommand))

@@ -23,26 +23,12 @@ export class RPCS3CompatdataProvider extends CompatdataProvider<"rpcs3">{
 
 	logger = new Logger(this.identifier);
 
-	private _gameTDBProvider?: GameTDBMetadataProvider;
 	get gameTDBProvider(): GameTDBMetadataProvider{
-		if(!this._gameTDBProvider){
-			this._gameTDBProvider = this.state.modules.metadata.providers.find(p => p instanceof GameTDBMetadataProvider);
-			if(!this._gameTDBProvider)
-				this._gameTDBProvider = new GameTDBMetadataProvider(this.state.modules.metadata);
-		}
-
-		return this._gameTDBProvider;
+		return this.state.modules.metadata.providers.find(p => p instanceof GameTDBMetadataProvider)!;
 	}
 
-	private _serialStationProvider?: SerialStationMetadataProvider;
 	get serialStationProvider(): SerialStationMetadataProvider{
-		if(!this._serialStationProvider){
-			this._serialStationProvider = this.state.modules.metadata.providers.find(p => p instanceof SerialStationMetadataProvider);
-			if(!this._serialStationProvider)
-				this._serialStationProvider = new SerialStationMetadataProvider(this.state.modules.metadata);
-		}
-
-		return this._serialStationProvider;
+		return this.state.modules.metadata.providers.find(p => p instanceof SerialStationMetadataProvider)!;
 	}
 
 	async provide(appId: number): Promise<CompatdataData | undefined>{

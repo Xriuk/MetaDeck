@@ -39,10 +39,6 @@ export class RAWGMetadataProvider extends FuzzySearchMetadataProvider<"rawg">{
 
 	logger = new Logger(this.identifier);
 
-	override get enabled(){
-		return false;
-	}
-
 	override get isValid(): boolean {
 		return super.isValid && !!this.apiKey;
 	}

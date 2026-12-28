@@ -29,6 +29,8 @@ import { MultiIdVita3KResolver } from "./resolvers/MultiId/SerialStation/MultiId
 import { MultiIdVita3KNPWRResolver } from "./resolvers/MultiId/MultiIdVita3KNPWRResolver";
 import { FlatpakResolver } from "./resolvers/FlatpakResolver";
 import { findModuleExport } from "@decky/ui";
+import { EAOfferIdNSLResolver } from "./resolvers/EAOfferIdNSLResolver";
+import { EAGameSlugNSLResolver } from "./resolvers/EAGameSlugNSLResolver";
 
 interface GlobalLoadingData
 {
@@ -109,6 +111,9 @@ export interface Resolvers extends Record<ResolverIdentifier, Resolver<any>>{
 	readonly gog_nsl: GOGMetadataProviderNSLResolver;
 	readonly gog_junk: GOGMetadataProviderJunkStoreResolver;
 	readonly gog_heroic: GOGMetadataProviderHeroicResolver;
+
+	readonly ea_offerid_nsl: EAOfferIdNSLResolver;
+	readonly ea_gameslug_nsl: EAGameSlugNSLResolver;
 
 	readonly flatpak: FlatpakResolver;
 }
@@ -389,6 +394,9 @@ export class MetaDeckState implements AsyncMountable{
 			gog_nsl: new GOGMetadataProviderNSLResolver("metadata", this),
 			gog_junk: new GOGMetadataProviderJunkStoreResolver("metadata", this),
 			gog_heroic: new GOGMetadataProviderHeroicResolver("metadata", this),
+
+			ea_offerid_nsl: new EAOfferIdNSLResolver(this),
+			ea_gameslug_nsl: new EAGameSlugNSLResolver(this),
 
 			flatpak: new FlatpakResolver(this)
 		};

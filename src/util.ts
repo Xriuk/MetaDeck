@@ -267,13 +267,18 @@ export async function waybackMachineGetLatestUrl(url: string): Promise<string>{
 	let def = `https://web.archive.org/web/${new Date().toISOString().split('.')[0].replace(/[^0-9]/g, '')}id_/${url}`;
 
 	// Check latest available version (excludes http errors)
-	let response = await fetch(`https://archive.org/wayback/available?url=${url}`);
-	if(!response.ok)
+	try{
+		let response = await fetch(`https://archive.org/wayback/available?url=${url}`);
+		if(!response.ok)
+			return def;
+		else{
+			return ((await response.json()) as { archived_snapshots?: { closest?: { url: string; }; }; }).archived_snapshots?.closest?.url
+				.replace(/web\.archive\.org\/web\/([0-9]+)/, "web.archive.org/web/$1id_")
+				.replace("http://", "https://")
+			?? def;
+		}
+	}
+	catch{
 		return def;
-	else{
-		return ((await response.json()) as { archived_snapshots?: { closest?: { url: string; }; }; }).archived_snapshots?.closest?.url
-			.replace(/web\.archive\.org\/web\/([0-9]+)/, "web.archive.org/web/$1id_")
-			.replace("http://", "https://")
-		?? def;
 	}
 }

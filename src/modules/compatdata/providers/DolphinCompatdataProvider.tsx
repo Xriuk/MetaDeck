@@ -26,15 +26,8 @@ export class DolphinCompatdataProvider extends FuzzySearchCompatdataProvider<"do
 	logger = new Logger(this.identifier);
 	_maintenance?: Date;
 
-	private _gameTDBProvider?: GameTDBMetadataProvider;
 	get gameTDBProvider(): GameTDBMetadataProvider{
-		if(!this._gameTDBProvider){
-			this._gameTDBProvider = this.state.modules.metadata.providers.find(p => p instanceof GameTDBMetadataProvider);
-			if(!this._gameTDBProvider)
-				this._gameTDBProvider = new GameTDBMetadataProvider(this.state.modules.metadata);
-		}
-
-		return this._gameTDBProvider;
+		return this.state.modules.metadata.providers.find(p => p instanceof GameTDBMetadataProvider)!;
 	}
 
 	async test(appId: number): Promise<boolean>{

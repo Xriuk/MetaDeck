@@ -23,7 +23,7 @@ import {
 } from "@decky/ui";
 import {t} from "../../useTranslations";
 import {getAppDetails, stateTransaction} from "../../util";
-import {ReactElement, ReactNode, useState} from "react";
+import {ReactNode, useState} from "react";
 import {Markdown} from "../../components/Markdown";
 import {SteamAppDetails, SteamAppOverview} from "../../SteamTypes";
 import {routePatch} from "../../RoutePatches";
@@ -32,7 +32,6 @@ import {
 	getLaunchCommand,
 	getShortcutCategories
 } from "../../shortcuts";
-import {CustomFeature} from "./CustomFeature";
 import { SteamMetadataProvider, type SteamMetadataProviderCache, type SteamMetadataProviderConfig } from "./providers/SteamMetadataProvider";
 import { RAWGMetadataProvider, type RAWGMetadataProviderCache, type RAWGMetadataProviderConfig } from "./providers/RAWGMetadataProvider";
 import { useMetaDeckState } from "../../MetaDeckState";
@@ -47,6 +46,7 @@ import { DBoxMetadataProvider, type DBoxMetadataProviderCache, type DBoxMetadata
 import { SerialStationMetadataProvider, type SerialStationMetadataProviderCache, type SerialStationMetadataProviderConfig } from "./providers/SerialStationMetadataProvider";
 import { FlathubMetadataProvider, type FlathubMetadataProviderCache, type FlathubMetadataProviderConfig } from "./providers/FlathubMetadataProvider";
 import { EmulationGeneralWikiMetadataProvider, type EmulationGeneralWikiMetadataProviderCache, type EmulationGeneralWikiMetadataProviderConfig } from "./providers/EmulationGeneralWikiMetadataProvider";
+import { EAAppMetadataProvider, type EAAppMetadataProviderCache, type EAAppMetadataProviderConfig } from "./providers/EAAppMetadataProvider";
 
 export interface MetadataConfig extends ModuleConfig<MetadataProviderConfigs>{
 	type_override: boolean,
@@ -77,6 +77,7 @@ export interface MetadataProviderConfigs{
 	serialstation: SerialStationMetadataProviderConfig;
 	flathub: FlathubMetadataProviderConfig;
 	emulationgeneralwiki: EmulationGeneralWikiMetadataProviderConfig;
+	eaapp: EAAppMetadataProviderConfig;
 }
 
 export interface MetadataProviderCaches{
@@ -91,6 +92,7 @@ export interface MetadataProviderCaches{
 	serialstation: SerialStationMetadataProviderCache;
 	flathub: FlathubMetadataProviderCache;
 	emulationgeneralwiki: EmulationGeneralWikiMetadataProviderCache;
+	eaapp: EAAppMetadataProviderCache;
 }
 
 export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
@@ -106,6 +108,7 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 		new TitleDbMetadataProvider(this),
 		new GameTDBMetadataProvider(this),
 		new FlathubMetadataProvider(this),
+		new EAAppMetadataProvider(this),
 		// Id-based (english)
 		new GOGMetadataProvider(this), // Can resolve to Steam if finds id
 		new EmulationGeneralWikiMetadataProvider(this),
@@ -156,7 +159,7 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 		});
 	};
 
-	private bypassCounter = 0;
+	bypassCounter = 0;
 	bypassBypass = 0;
 
 	addMounts(mounts: Mounts): void
@@ -355,14 +358,14 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 			patch(): Patch
 			{
 				return beforePatch(
-					   appStore.allApps[0].__proto__,
-					   "GetGameID",
-					   function (_) {
-						   if (!module.isValid)
-							   return;
+					appStore.allApps[0].__proto__,
+					"GetGameID",
+					function (_) {
+						if (!module.isValid)
+							return;
 
-						   module.bypassCounter = -1
-					   }
+						module.bypassCounter = -1
+					}
 				)
 			}
 		});
@@ -371,15 +374,15 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 			patch(): Patch
 			{
 				return afterPatch(
-					   appStore.allApps[0].__proto__,
-					   "GetGameID",
-					   function (_, ret) {
-						   if (!module.isValid)
-							   return ret;
+					appStore.allApps[0].__proto__,
+					"GetGameID",
+					function (_, ret) {
+						if (!module.isValid)
+							return ret;
 
-						   module.bypassCounter = 0
-						   return ret;
-					   }
+						module.bypassCounter = 0
+						return ret;
+					}
 				)
 			}
 		});
@@ -462,7 +465,8 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 			}
 		});
 
-		mounts.addPatchMount({
+		// DEV: find a way to restore?
+		/*mounts.addPatchMount({
 			patch(): Patch
 			{
 				const AppGameInfoContainer = findModuleExport((e) => e?.toString?.()?.includes("().AppGameInfoContainer"));
@@ -484,7 +488,7 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 							return ret;
 
 						const featuresList = findInReactTree(ret, (e) => Array.isArray(e?.props?.children) && e?.props?.children?.length > 10);
-						const overview: SteamAppOverview = featuresList?.props?.children?.[0]?.props?.overview
+						const overview: SteamAppOverview = featuresList?.props?.children?.[0]?.props?.overview;
 
 						for (const category of Object.values(CustomStoreCategory))
 						{
@@ -503,8 +507,9 @@ export class MetadataModule extends Module<"metadata", MetadataProvider<any>>{
 					return ret;
 				});
 			}
-		});
+		});*/
 
+		(window as any).dio = findModuleExport;
 
 		mounts.addMount(routePatch("/library/app/:appid", (tree: any) => {
 			const routeProps = findInReactTree(tree, (x: any) => x?.renderFunc);

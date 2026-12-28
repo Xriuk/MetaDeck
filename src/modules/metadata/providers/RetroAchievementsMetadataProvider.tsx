@@ -26,15 +26,8 @@ export class RetroAchievementsMetadataProvider extends MetadataProvider<"ra">{
 		return super.isValid && this.raProvider.isValid;
 	}
 
-	private _raProvider?: RetroAchievementsAchievementsProvider;
 	get raProvider(): RetroAchievementsAchievementsProvider{
-		if(!this._raProvider){
-			this._raProvider = this.state.modules.achievements.providers.find(p => p instanceof RetroAchievementsAchievementsProvider);
-			if(!this._raProvider)
-				this._raProvider = new RetroAchievementsAchievementsProvider(this.state.modules.achievements);
-		}
-
-		return this._raProvider;
+		return this.state.modules.achievements.providers.find(p => p instanceof RetroAchievementsAchievementsProvider)!;
 	}
 
 	override test(appId: number): Promise<boolean> {

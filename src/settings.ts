@@ -161,6 +161,16 @@ export class Settings
 						enabled: true,
 						excluded_apps: [],
 						resolvers: {}
+					},
+					eaapp: {
+						enabled: true,
+						locale: null,
+						excluded_apps: [],
+						resolvers: {
+							ea_gameslug_nsl: {
+								enabled: true
+							}
+						}
 					}
 				}
 			},
@@ -261,7 +271,6 @@ export class Settings
 			achievements: {
 				enabled: true,
 				category: true,
-				app_details: true,
 				overlay_menu: true,
 				dlc_ribbon: true,
 				excluded_apps: [],
@@ -378,6 +387,18 @@ export class Settings
 								enabled: true
 							}
 						}
+					},
+					eaapp: {
+						enabled: true,
+						nx_mpcid_cookie: '',
+						sid_cookie: '',
+						locale: null,
+						excluded_apps: [],
+						resolvers: {
+							ea_offerid_nsl: {
+								enabled: true
+							}
+						}
 					}
 				}
 			}
@@ -406,6 +427,12 @@ export class Settings
 			gog_nsl: {},
 			gog_junk: {},
 			gog_heroic: {},
+			ea_offerid_nsl: {
+				overrides: {}
+			},
+			ea_gameslug_nsl: {
+				overrides: {}
+			},
 			flatpak: {}
 		}
 	};
@@ -427,7 +454,8 @@ export class Settings
 					dbox: {},
 					serialstation: {},
 					flathub: {},
-					emulationgeneralwiki: {}
+					emulationgeneralwiki: {},
+					eaapp: {}
 				}
 			},
 			compatdata: {
@@ -465,7 +493,10 @@ export class Settings
 					xenia: {
 						game_achievements: {}
 					},
-					gog: {}
+					gog: {},
+					eaapp: {
+						info: {}
+					}
 				}
 			}
 		},
@@ -524,7 +555,9 @@ export class Settings
 			ra: {
 				hashes: {}
 			},
-			flatpak: {}
+			flatpak: {},
+			ea_offerid_nsl: {},
+			ea_gameslug_nsl: {}
 		}
 	};
 

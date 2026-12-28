@@ -37,10 +37,6 @@ export class DBoxMetadataProvider extends MetadataProvider<'dbox'>{
 
 	private languages: Record<string, string> = {};
 
-	override get enabled(){
-		return false;
-	}
-
 	override get isValid(): boolean {
 		return super.isValid && Object.keys(this.languages).length > 0;
 	}

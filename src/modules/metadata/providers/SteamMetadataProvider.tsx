@@ -32,10 +32,6 @@ export class SteamMetadataProvider extends FuzzySearchMetadataProvider<"steam">{
 
 	languages: Partial<Record<Language, string>> = {};
 
-	override get enabled(){
-		return false;
-	}
-
 	get language(): string{
 		return this.config.language
 			?? this.getDefaultLanguage();

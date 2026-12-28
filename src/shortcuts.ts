@@ -10,6 +10,8 @@ export const vita3KTitleIdRegex = /"([A-Z]{4}[0-9]{5})"/;
 
 export const flatpakAppIdRegex = /"((?=.{1,255}$)[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){1,}\.[A-Za-z_][A-Za-z0-9_-]*)"/;
 
+export const originOfferIdRegex = /(?:(?:\?|&)offerIds=|origin:\/\/launchgame\/)([0-9]+)/;
+
 
 export function getExe(details: SteamAppDetails){
 	let replacedExe = details.strShortcutExe.replace(/['"]+/g, "");
@@ -93,6 +95,10 @@ export function isGOGGame(launchCommand: string)
 export function isUbisoftGame(launchCommand: string)
 {
 	return launchCommand.includes("uplay://");
+}
+
+export function isEAGame(launchCommand: string){
+	return launchCommand.includes("origin://") || launchCommand.includes("origin2://");
 }
 
 export function isJunkStoreGame(launchCommand: string)

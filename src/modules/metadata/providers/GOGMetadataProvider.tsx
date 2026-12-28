@@ -54,19 +54,8 @@ export class GOGMetadataProvider extends MetadataProvider<"gog">{
 
 	private languages: Record<string, string> = {};
 
-	override get enabled(){
-		return false;
-	}
-
-	private _steamProvider?: SteamMetadataProvider;
 	get steamProvider(): SteamMetadataProvider{
-		if(!this._steamProvider){
-			this._steamProvider = this.module.providers.find(p => p instanceof SteamMetadataProvider);
-			if(!this._steamProvider)
-				this._steamProvider = new SteamMetadataProvider(this.module);
-		}
-
-		return this._steamProvider;
+		return this.module.providers.find(p => p instanceof SteamMetadataProvider)!;
 	}
 	
 	override get isValid(): boolean {
