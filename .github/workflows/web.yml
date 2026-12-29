@@ -40,12 +40,6 @@ jobs:
           npm run build
         shell: bash
         working-directory: ./web/rockstar-fingerprint
-      - name: Copy Index
-        uses: canastro/copy-file-action@master
-        with:
-          source: "web/rockstar-fingerprint/index.html"
-          target: "web/rockstar-fingerprint/build/rockstar-fingerprint/index.html"
-          flags: "-f"
       - name: Setup Pages
         id: pages
         uses: actions/configure-pages@v5
