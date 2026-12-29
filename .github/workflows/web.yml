@@ -39,6 +39,7 @@ jobs:
           npm i
           npm run build
         shell: bash
+        working-directory: ./web/rockstar-fingerprint
       - name: Copy Index
         uses: canastro/copy-file-action@master
         with:
