@@ -76,7 +76,7 @@ export const IdOverrideDlcComponent = ({
 				if(result){
 					let dlcs = await resultsForApp(appId);
 					let dlcName = dlcs.find(d => d.id === dlc)?.title ?? '';
-					let appDisplayName = appStore.GetAppOverviewByAppID(appId).display_name + ": " + dlcName;
+					let appDisplayName = (appStore.GetAppOverviewByAppID(appId)?.display_name ?? '<unknown>') + ": " + dlcName;
 					ret[key] = {
 						...result,
 						appDisplayName: appDisplayName,
@@ -137,7 +137,7 @@ export const IdOverrideDlcComponent = ({
 				let dlcName = dlcs.find(d => d.id === dlc)?.title ?? '';
 				let results = await resultsForDlc(app, dlc);
 				let selected = defaultResults ? await defaultResults(results, app, dlc) : [];
-				let appDisplayName = appStore.GetAppOverviewByAppID(app).display_name + ": " + dlcName;
+				let appDisplayName = (appStore.GetAppOverviewByAppID(app)?.display_name ?? '<unknown>') + ": " + dlcName;
 
 				// Set selected first, if any
 				setIdOptions(results

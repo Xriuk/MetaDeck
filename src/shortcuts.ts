@@ -141,6 +141,10 @@ export function isNSLGame(launchCommand: string)
 {
 	return nslFolders.some(f => launchCommand.includes("/" + f + "/"));
 }
+export function isRockstarLauncherGame(launchCommand: string)
+{
+	return launchCommand.includes("/RockstarGamesLauncher/") && !launchCommand.includes("/Rockstar Games/Launcher/Launcher.exe");
+}
 
 export function isHeroicGame(launchCommand: string)
 {

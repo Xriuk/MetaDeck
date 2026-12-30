@@ -21,6 +21,7 @@ import { ShadPS4AchievementsProvider, type ShadPS4AchievementsProviderCache, typ
 import { cloneDeep } from "lodash-es";
 import { Vita3KAchievementsProvider, type Vita3KAchievementsProviderCache, type Vita3KAchievementsProviderConfig } from "./providers/Vita3KAchievementsProvider";
 import { EAAppAchievementsProvider, type EAAppAchievementsProviderCache, type EAAppAchievementsProviderConfig } from "./providers/EAAppAchievementsProvider";
+import { RockstarLauncherAchievementsProvider, type RockstarLauncherAchievementsProviderCache, type RockstarLauncherAchievementsProviderConfig } from "./providers/RockstarLauncherAchievementsProvider";
 
 const headerWidth = 460;
 const headerHeight = 215;
@@ -97,7 +98,7 @@ function cropAndOverlayDlcRibbon(imageOrUrl: string): Promise<string>{
 			drawImageProp(ctx, img);
 
 			let ribbon = new Image();
-			ribbon.crossOrigin = 'Anonymous';
+			ribbon.crossOrigin = 'anonymous';
 			ribbon.onload = () => {	
 				ctx.drawImage(ribbon, 0, 0);
 
@@ -217,6 +218,7 @@ export interface AchievementsProviderConfigs{
 	xenia: XeniaAchievementsProviderConfig;
 	gog: GOGAchievementsProviderConfig;
 	eaapp: EAAppAchievementsProviderConfig;
+	rockstar: RockstarLauncherAchievementsProviderConfig;
 }
 
 export interface AchievementsProviderCaches{
@@ -227,6 +229,7 @@ export interface AchievementsProviderCaches{
 	xenia: XeniaAchievementsProviderCache;
 	gog: GOGAchievementsProviderCache;
 	eaapp: EAAppAchievementsProviderCache;
+	rockstar: RockstarLauncherAchievementsProviderCache;
 }
 
 export class AchievementsModule extends Module<"achievements", AchievementsProvider<any>>{
@@ -242,7 +245,8 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 		new Vita3KAchievementsProvider(this),
 		new XeniaAchievementsProvider(this),
 		new GOGAchievementsProvider(this),
-		new EAAppAchievementsProvider(this)
+		new EAAppAchievementsProvider(this),
+		new RockstarLauncherAchievementsProvider(this)
 	];
 
 	override async removeCache(appId: number): Promise<void> {
@@ -674,13 +678,26 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 					}
 
 					for(let achievement of group.achievements){
+						let grayIcon = achievement.strImageLocked;
+						if(!grayIcon){
+							if(achievement.strImage){
+								try{
+									grayIcon = await grayScaleIcon(achievement.strImage);
+								}
+								catch{
+									grayIcon = achievement.strImage;
+								}
+							}
+							else
+								grayIcon = '';
+						}
+
 						result.achievements.push({
 							internal_name: achievement.strID,
 							localized_name: achievement.strName,
 							localized_desc: achievement.strDescription,
 							icon: achievement.strImage,
-							icon_gray: achievement.strImageLocked
-								?? (achievement.strImage ? await grayScaleIcon(achievement.strImage) : achievement.strImage),
+							icon_gray: grayIcon,
 							hidden: achievement.bHidden,
 							player_percent_unlocked: achievement.flAchieved.toString(),
 							internal_key: j++,
@@ -1227,8 +1244,12 @@ export class AchievementsModule extends Module<"achievements", AchievementsProvi
 		if(this.dlcRibbon && data?.dlcs?.some(d => d.image)){
 			data = cloneDeep(data);
 			for(let dlc of data.dlcs!){
-				if(dlc.image)
-					dlc.image = await cropAndOverlayDlcRibbon(dlc.image);
+				if(dlc.image){
+					try{
+						dlc.image = await cropAndOverlayDlcRibbon(dlc.image);
+					}
+					catch{}
+				}
 			}
 		}
 

@@ -1,4 +1,4 @@
-import { callable } from "@decky/api";
+import { call } from "@decky/api";
 import type { EntryData, IDDictionary, MetadataData } from "../../../Interfaces";
 import type Logger from "../../../logger";
 import { getLaunchCommand, getShortcutCategories, isEmulatedGame, romRegex } from "../../../shortcuts";
@@ -44,12 +44,12 @@ export abstract class FuzzySearchMetadataProvider<Identifier extends "steam" | "
 		void this.saveConfig();
 	}
 
-	override async test(appId: number): Promise<boolean>{
+	override test(appId: number): Promise<boolean>{
 		if (this.overrides[appId] === 0)
-			return false;
+			return Promise.resolve(false);
 
 		// We return true to not double search, as we'll do it inside provide
-		return true;
+		return Promise.resolve(true);
 	}
 
 	provide(appId: number): Promise<MetadataData | undefined>{
@@ -129,9 +129,6 @@ export abstract class FuzzySearchMetadataProvider<Identifier extends "steam" | "
 		return await this.search(details.strDisplayName);
 	}
 
-	private file_size: (path: string) => Promise<number> = callable("file_size");
-	private file_date: (path: string) => Promise<number> = callable("file_date");
-
 	override async apply(appId: number, data: MetadataData): Promise<void>{
 		const details = await getAppDetails(appId);
 		if(!details)
@@ -141,8 +138,8 @@ export abstract class FuzzySearchMetadataProvider<Identifier extends "steam" | "
 		if (isEmulatedGame(launchCommand)){
 			const path = launchCommand.match(romRegex)?.[0]
 			if (path){
-				data.install_size = await this.file_size(path);
-				let installDate = await this.file_date(path);
+				data.install_size = await call<[string], number>("file_size", path);
+				let installDate = await call<[string], number>("file_date", path);
 				data.install_date = installDate ? new Date(installDate * 1000).toISOString() : undefined;
 			}
 		}

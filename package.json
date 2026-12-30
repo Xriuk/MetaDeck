@@ -1,7 +1,7 @@
 {
 	"name": "metadeck",
-	"version": "4.3.0",
-	"description": "Plugin for viewing metadata for Non-Steam games. Part of the EmuDeck Project.",
+	"version": "4.4.0",
+	"description": "Plugin for viewing metadata for Non-Steam games.",
 	"type": "module",
 	"scripts": {
 		"build": "rollup -c",
@@ -11,7 +11,7 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/EmuDeck/MetaDeck.git"
+		"url": "git+https://github.com/Xriuk/MetaDeck.git"
 	},
 	"keywords": [
 		"decky",
@@ -27,9 +27,9 @@
 	],
 	"license": "GPL-3",
 	"bugs": {
-		"url": "https://github.com/EmuDeck/MetaDeck/issues"
+		"url": "https://github.com/Xriuk/MetaDeck/issues"
 	},
-	"homepage": "https://github.com/EmuDeck/MetaDeck#readme",
+	"homepage": "https://github.com/Xriuk/MetaDeck#readme",
 	"devDependencies": {
 		"@eslint/js": "^9.13.0",
 		"@rollup/plugin-commonjs": "^26.0.1",

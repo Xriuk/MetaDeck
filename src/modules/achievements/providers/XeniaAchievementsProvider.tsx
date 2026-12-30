@@ -1226,7 +1226,7 @@ export class XeniaAchievementsProvider extends AchievementsProvider<"xenia">{
 				rtUnlocked: unlocked,
 				strDescription: [
 					((this.gamerscore && achievement.gamerscore) ? `G ${achievement.gamerscore}` : undefined),
-					(((achieved && this.descriptionLocked == null) || this.descriptionLocked === false) ?
+					(((achieved && this.descriptionLocked == null) || this.descriptionLocked === false || !achievement.description_achieved) ?
 						achievement.description_achieved :
 						achievement.description_unachieved)
 				].filter(d => d).join(' - '),

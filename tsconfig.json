@@ -8,19 +8,17 @@
     "jsxFactory": "window.SP_REACT.createElement",
     "jsxFragmentFactory": "React.Fragment",
     "declaration": false,
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "resolveJsonModule": true,
-    "esModuleInterop": true,
     "noImplicitReturns": true,
     "noImplicitThis": true,
     "noImplicitAny": true,
     "strict": true,
-    "allowSyntheticDefaultImports": true,
     "skipLibCheck": true,
 	  "rootDir": "src"
   },
-  "include": ["**/*.ts*"],
+  "include": ["src/**/*.ts*"],
   "exclude": ["node_modules"]
 }

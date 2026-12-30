@@ -298,7 +298,7 @@ export abstract class Module<
 			return undefined;
 
 		try{
-			this.logger.debug(`Fetching ${this.identifier} for ${appId} ${(appStore.GetAppOverviewByAppID(appId)?.display_name ?? 'unknown')}`,
+			this.logger.debug(`Fetching ${this.identifier} for ${appId} ${(appStore.GetAppOverviewByAppID(appId)?.display_name ?? '<unknown>')}`,
 				this.getCachedData(appId),
 				this.dataProviders[appId]);
 

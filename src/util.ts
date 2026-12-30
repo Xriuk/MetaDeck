@@ -83,30 +83,6 @@ export function distanceWithLimit(limit: number, str: string, arr: string[]): st
 }
 
 // Base64
-export function imageData(url: string): Promise<string>{
-	return new Promise<string>((resolve, reject) => {
-		let img = new Image();
-		img.crossOrigin = 'anonymous';
-		img.onload = () => {
-			// 1. Create off-screen canvas and context
-			const canvas = document.createElement('canvas');
-			const ctx = canvas.getContext('2d')!;
-			
-			canvas.width = img.width;
-			canvas.height = img.height;
-
-			// 2. Draw image onto canvas
-			ctx.drawImage(img, 0, 0);
-			resolve(canvas.toDataURL('image/png'));
-		};
-		
-		img.onerror = (_, __, ___, ____, e) => reject(e);
-
-		img.src = url;
-	});
-}
-
-// Base64
 export function grayScaleIcon(iconOrUrl: string): Promise<string>{
 	return new Promise<string>((resolve, reject) => {
 		let img = new Image();

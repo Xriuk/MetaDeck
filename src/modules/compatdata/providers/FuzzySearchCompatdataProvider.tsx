@@ -18,7 +18,7 @@ export interface FuzzySearchCompatdataProviderCache extends ProviderCache{
 
 }
 
-// DEV: merge somehow with FuzzySearchMetadataProvider
+// DEV: merge somehow with FuzzySearchMetadataProvider/FuzzySearchAchievementsProvider
 export abstract class FuzzySearchCompatdataProvider<Identifier extends "dolphin" | "cemu" | "emulationgeneralwiki" | "emudeck"> extends CompatdataProvider<Identifier>{
 	abstract logger: Logger;
 
@@ -43,12 +43,12 @@ export abstract class FuzzySearchCompatdataProvider<Identifier extends "dolphin"
 		void this.saveConfig();
 	}
 
-	override async test(appId: number): Promise<boolean>{
+	override test(appId: number): Promise<boolean>{
 		if (this.overrides[appId] === 0)
-			return false;
+			return Promise.resolve(false);
 
 		// We return true to not double search, as we'll do it inside provide
-		return true;
+		return Promise.resolve(true);
 	}
 
 	provide(appId: number): Promise<CompatdataData | undefined>{

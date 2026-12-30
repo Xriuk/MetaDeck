@@ -399,6 +399,19 @@ export class Settings
 								enabled: true
 							}
 						}
+					},
+					rockstar: {
+						enabled: true,
+						fuzziness: 10,
+						overrides: {},
+						rsso_nzbk90j8nn_cookie: '',
+						rmt_cookie: '',
+						fingerprint: '',
+						language: null,
+						points: true,
+						description_howto: null,
+						excluded_apps: [],
+						resolvers: {}
 					}
 				}
 			}
@@ -496,6 +509,9 @@ export class Settings
 					gog: {},
 					eaapp: {
 						info: {}
+					},
+					rockstar: {
+						accomplishments: {}
 					}
 				}
 			}

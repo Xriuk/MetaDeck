@@ -58,8 +58,8 @@ export const eaLocales = [
 ] as const;
 
 export interface EAAppAchievementsProviderConfig extends ProviderConfig<'ea_offerid_nsl'>{
-	nx_mpcid_cookie: string; // Unique guid, doesn't change after login
-	sid_cookie: string; // Refreshes everytime
+	nx_mpcid_cookie: string; // _nx_mpcid: Unique guid, doesn't change after login
+	sid_cookie: string; // sid: Refreshes everytime
 
 	locale: typeof eaLocales[number] | null; // "en", "it", ... null will try to guess or fallback to english
 }
@@ -218,7 +218,7 @@ export class EAAppAchievementsProvider extends AchievementsProvider<'eaapp'>{
 			this._bearerExpiration = new Date();
 			this._bearerExpiration.setSeconds(this._bearerExpiration.getSeconds() + body.expires_in - 10);
 
-			// Retrieve user
+			// Retrieve user (shouldn't refresh)
 			let identity = await this.sendGraphQLRequest(
 `query {
 	me {
@@ -241,6 +241,9 @@ export class EAAppAchievementsProvider extends AchievementsProvider<'eaapp'>{
 
 				this.nxMpCidCookie = "";
 				this.sidCookie = "";
+
+				this._bearer = undefined;
+				this._bearerExpiration = undefined;
 			}
 		}
 	}
@@ -283,6 +286,10 @@ export class EAAppAchievementsProvider extends AchievementsProvider<'eaapp'>{
 	private getImage(achievement: NonNullable<Awaited<ReturnType<typeof this.getAchievements>>>['data']['achievements'][number]['achievements'][number]){
 		return achievement.images.find(i => i.path.endsWith("-208.png"))?.path
 			?? achievement.images[achievement.images.length-1].path;
+	}
+
+	override mount(){
+		return this.refreshRefreshToken();
 	}
 
 	override async provide(appId: number): Promise<AchievementsData | undefined> {
@@ -545,5 +552,5 @@ export class EAAppAchievementsProvider extends AchievementsProvider<'eaapp'>{
 				}
 			</>
 		);
-	}
+	};
 }

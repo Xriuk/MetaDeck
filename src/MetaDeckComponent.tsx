@@ -195,7 +195,7 @@ const ModulesList: FC = () => {
 							if(data){
 								return <PanelSectionRow key={a}>
 									<Field
-										label={appStore.GetAppOverviewByAppID(a).display_name}
+										label={appStore.GetAppOverviewByAppID(a)?.display_name ?? '<unknown>'}
 										description={<div style={{whiteSpace: "pre-wrap"}}>{(
 											(provider ? provider + " - " : "") +
 											truncate(modules[active].progressDescription(data as any), {
