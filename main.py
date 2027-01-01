@@ -1904,14 +1904,14 @@ class Plugin:
 		gog_native = Path(decky.DECKY_USER_HOME) / ".config" / "heroic" / "gog_store"
 		gog_flatpak = Path(decky.DECKY_USER_HOME) / ".var" / "app" / "com.heroicgameslauncher.hgl" / "config" / "heroic" / "gog_store"
 
-		if legendary_native.exists():
+		if (legendary_native / "installed.json").is_file():
 			legendary = legendary_native
-		elif legendary_flatpak.exists():
+		elif (legendary_flatpak / "installed.json").is_file():
 			legendary = legendary_flatpak
 
-		if gog_native.exists():
+		if (gog_native / "installed.json").is_file():
 			gog = gog_native
-		elif gog_flatpak.exists():
+		elif (gog_flatpak / "installed.json").is_file():
 			gog = gog_flatpak
 
 		if legendary is not None:
